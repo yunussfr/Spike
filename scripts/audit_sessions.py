@@ -68,10 +68,18 @@ def audit_zenodo(cfg: dict[str, Any]) -> list[str]:
                 missing.append(n)
                 continue
             z = ref if (ref is not None and n == r.day0) else zenodo_info(p)
-            same = "—" if ref is None else ("aynı" if z["names"] == ref["names"] else
-                                            f"FARKLI (Day-0 {len(ref['names'])})")
-            rho = "—" if ref is None or len(z["rate"]) != len(ref["rate"]) else \
-                f"{np.corrcoef(z['rate'], ref['rate'])[0, 1]:.3f}"
+            same, rho = "—", "—"
+            if ref is not None:
+                pos = {a: i for i, a in enumerate(z["names"])}
+                if z["names"] == ref["names"]:
+                    same, rate = "aynı", z["rate"]
+                elif all(a in pos for a in ref["names"]) and len(pos) == len(z["names"]):
+                    same = f"Day-0 ⊂ ({len(z['names'])} → {len(ref['names'])}, ada göre)"   # KR-052
+                    rate = z["rate"][[pos[a] for a in ref["names"]]]
+                else:
+                    same, rate = f"FARKLI (Day-0 {len(ref['names'])})", None
+                if rate is not None:
+                    rho = f"{np.corrcoef(rate, ref['rate'])[0, 1]:.3f}"
             L.append(f"| {role} | {n} | {len(z['names'])} | {same} | {z['dur_s'] / 60:.1f} | {z['dt_ms']:.3f} | "
                      f"{z['units']} | {z['rate'].mean():.2f} | {int((z['rate'] == 0).sum())} | {rho} |")
             print(f"[zenodo] {n}", flush=True)
@@ -89,6 +97,63 @@ def describe(v: Any) -> str:
     return type(v).__name__
 
 
+def h5_value(f: Any, obj: Any) -> str:
+    """HDF5 nesnesini (gerekirse referansı çözerek) kısa anlatır: karakter dizisi → metin, küçük sayı → değer."""
+    import h5py
+
+    if isinstance(obj, h5py.Reference):
+        obj = f[obj]
+    if isinstance(obj, h5py.Group):
+        return f"struct {{{', '.join(list(obj.keys())[:8])}}}"
+    a = obj[()]
+    if obj.attrs.get("MATLAB_class", b"") in (b"char", "char"):
+        return repr("".join(chr(int(c)) for c in np.asarray(a).ravel()))[:80]
+    if a.dtype == object or (hasattr(h5py, "check_ref_dtype") and h5py.check_ref_dtype(a.dtype)):
+        return f"hücre {a.shape}"
+    if a.size <= 4:
+        return f"{a.ravel().tolist()} ({a.dtype})"
+    return f"{a.shape} {a.dtype}"
+
+
+def h5_struct_report(f: Any) -> list[str]:
+    """MATLAB v7.3 struct dizisi (ör. trial_data): `#refs#` atlanır; alan başına ilk / son deneme çözülür.
+    HDF5 MATLAB'ın şeklini ters çevirir: (T, n) olarak görünen dizi MATLAB'da (n, T)'dir."""
+    import h5py
+
+    L: list[str] = []
+    for top in f:
+        if top.startswith("#"):
+            continue
+        g = f[top]
+        if not isinstance(g, h5py.Group):
+            L += [f"- değişken `{top}`: {h5_value(f, g)}", ""]
+            continue
+        fields = list(g.keys())
+        n = int(np.prod(g[fields[0]].shape)) if fields else 0
+        L += [f"- değişken `{top}`: struct dizisi, {n} eleman (deneme), {len(fields)} alan", "",
+              "| alan | ilk deneme | son deneme | uzunluk (son eksen) min / medyan / max |", "|---|---|---|---|"]
+        for fn in fields:
+            ds = g[fn]
+            refs = ds[()].ravel()
+            if not (ds.dtype == object or h5py.check_ref_dtype(ds.dtype)):
+                L.append(f"| `{fn}` | {h5_value(f, ds)} | | |")
+                continue
+            lens = ""
+            first = f[refs[0]]
+            seri = isinstance(first, h5py.Dataset) and first.ndim == 2 and min(first.shape) > 1 and "guide" not in fn
+            if seri or fn in ("vel", "pos"):
+                ln = [f[r].shape[-1] if isinstance(f[r], h5py.Dataset) and f[r].ndim else 0 for r in refs]
+                lens = f"{min(ln)} / {int(np.median(ln))} / {max(ln)} (toplam {sum(ln)})"
+            L.append(f"| `{fn}` | {h5_value(f, refs[0])} | {h5_value(f, refs[-1])} | {lens} |")
+            if fn.endswith("unit_guide"):
+                ug = np.asarray(f[refs[0]][()])                              # HDF5 (2, U) = MATLAB (U, 2): [elektrot, birim]
+                ug = ug.T if ug.shape[0] == 2 else ug
+                L.append(f"| ↳ `{fn}` ilk deneme | {ug.shape[0]} birim, {len(np.unique(ug[:, 0]))} elektrot; "
+                         f"ilk satırlar {ug[:4].tolist()} | | |")
+        L.append("")
+    return L
+
+
 def audit_dryad(dryad_dir: Path) -> list[str]:
     files = sorted(dryad_dir.glob("*.mat"))
     L = ["## Dryad xd2547dkt: dosya yapısı", ""]
@@ -101,9 +166,8 @@ def audit_dryad(dryad_dir: Path) -> list[str]:
             import h5py
             with h5py.File(path, "r") as f:
                 L.append("Biçim: HDF5 (.mat v7.3)")
-                f.visititems(lambda k, o: L.append(f"- `{k}`: {getattr(o, 'shape', '')} {getattr(o, 'dtype', '')}")
-                             if k.count("/") < 2 else None)
-            L.append("")
+                L += h5_struct_report(f)
+            print(f"[dryad] {path.name}", flush=True)
             continue
         except OSError:
             pass

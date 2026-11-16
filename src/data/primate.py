@@ -45,6 +45,31 @@ def _cache_path(d: dict[str, Any], name: str) -> Path:
     return Path(d["cache_dir"]) / f"{name}_{tag}.pt"
 
 
+def read_channel_names(mat_path: Path) -> list[str]:
+    """Zenodo .mat (HDF5) → `chan_names` [C] (ör. 'M1 001'); sıra NeuroBench'in kanal sırasıyla aynı."""
+    import h5py
+
+    with h5py.File(mat_path, "r") as f:
+        cn = f["chan_names"]
+        return ["".join(chr(int(c)) for c in f[cn[0, i]][()].ravel()) for i in range(cn.shape[1])]
+
+
+def add_channel_names(d: dict[str, Any], name: str, mat_dir: Path | None = None) -> bool:
+    """Var olan önbelleğe .mat'tan `chan_names` ekler (NeuroBench'siz, hızlı). Zaten varsa dokunmaz. → eklendi mi"""
+    path = _cache_path(d, name)
+    c = torch.load(path)
+    if "chan_names" in c:
+        return False
+    names = read_channel_names(Path(mat_dir or d["dir"]) / f"{name}.mat")
+    if len(names) != c["x"].shape[1]:
+        raise ValueError(f"{name}: .mat'ta {len(names)} kanal adı, önbellekte {c['x'].shape[1]} kanal")
+    c["chan_names"] = names
+    tmp = path.with_name(path.name + ".part")
+    torch.save(c, tmp)
+    tmp.replace(path)
+    return True
+
+
 def build_cache(d: dict[str, Any], name: str) -> Path:
     """NeuroBench yükleyicisiyle .mat'ı işler ve sonucu önbelleğe yazar (yavaş adım, bir kez)."""
     from neurobench.datasets.primate_reaching import PrimateReaching
@@ -61,11 +86,19 @@ def build_cache(d: dict[str, Any], name: str) -> Path:
         raise ValueError(f"{name}: train/val/test zaman sırasında ardışık değil")
     val_start = int(np.searchsorted(idx, min(ds.ind_val)))
     test_start = int(np.searchsorted(idx, min(ds.ind_test)))
+    names = read_channel_names(Path(d["dir"]) / (name if name.endswith(".mat") else name + ".mat"))
+    if len(names) != x.shape[1]:
+        raise ValueError(f"{name}: {len(names)} kanal adı, NeuroBench {x.shape[1]} kanal")
     path = _cache_path(d, name)
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save({"x": x, "y": y, "val_start": val_start, "test_start": test_start,
-                "n_raw": n4, "first_train": int(min(ds.ind_train))}, path)
+                "n_raw": n4, "first_train": int(min(ds.ind_train)), "chan_names": names}, path)
     return path
+
+
+def cached_channel_names(d: dict[str, Any], name: str) -> list[str] | None:
+    """Önbellekteki kanal adları; eski önbellekte yoksa None."""
+    return torch.load(_cache_path(d, name)).get("chan_names")
 
 
 def load_session(cfg: dict[str, Any], name: str) -> Session:

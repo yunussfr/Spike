@@ -95,6 +95,77 @@ def test_4ms_matches_20ms_cache() -> None:
     assert abs(s4.test_start - 5 * c20["test_start"]) < 5
 
 
+def _channel_cfg(tmp_path: Path) -> dict:
+    """Kanal hizalama testi için config: önbellekler tmp_path'te, Day-0 = indy_20200110_01."""
+    cfg = copy.deepcopy(CFG)
+    cfg["data"].update(cache_dir=str(tmp_path), dir=str(tmp_path), align_channels=True, biological_delay=0)
+    cfg["primates"] = {"indy": ["indy_20200110_01", "indy_20200120_01"]}
+    return cfg
+
+
+def _write_cache(cfg: dict, name: str, x: torch.Tensor, names: list[str] | None) -> None:
+    c = {"x": x, "y": torch.zeros(len(x), 2), "val_start": 6, "test_start": 8}
+    if names is not None:
+        c["chan_names"] = names
+    torch.save(c, Path(cfg["data"]["cache_dir"]) / f"{name}_b4_s4_r0.8.pt")
+
+
+def test_align_channels_selects_day0_names(tmp_path: Path) -> None:
+    """KR-052: ÖN oturumu (M1 + S1, farklı sıra) Day-0'ın kanal adlarına göre seçilir ve Day-0 sırasına dizilir."""
+    cfg = _channel_cfg(tmp_path)
+    ref = ["M1 001", "M1 002", "M1 003"]
+    _write_cache(cfg, "indy_20200110_01", torch.arange(30).reshape(10, 3).float(), ref)
+    pre_names = ["S1 001", "M1 002", "M1 001", "S1 002", "M1 003"]
+    x_pre = torch.arange(50).reshape(10, 5).float()                          # [n, 5]; sütun j = j, j+5, …
+    _write_cache(cfg, "indy_20200105_01", x_pre, pre_names)
+    s0 = load_v2_session(cfg, "indy_20200110_01")
+    assert torch.equal(s0.x, torch.arange(30).reshape(10, 3).float())        # Day-0 değişmez
+    s = load_v2_session(cfg, "indy_20200105_01")
+    assert s.D_in == 3 and torch.equal(s.x, x_pre[:, [2, 1, 4]])             # M1 001, M1 002, M1 003
+    off = copy.deepcopy(cfg)
+    off["data"]["align_channels"] = False
+    assert load_v2_session(off, "indy_20200105_01").D_in == 5                # kapalıyken dokunulmaz
+
+
+def test_align_channels_rejects_missing_or_unnamed(tmp_path: Path) -> None:
+    cfg = _channel_cfg(tmp_path)
+    _write_cache(cfg, "indy_20200110_01", torch.zeros(10, 2), ["M1 001", "M1 002"])
+    _write_cache(cfg, "indy_20200105_01", torch.zeros(10, 2), ["M1 001", "S1 001"])
+    with pytest.raises(ValueError, match="eşlenemiyor"):
+        load_v2_session(cfg, "indy_20200105_01")
+    _write_cache(cfg, "indy_20200106_01", torch.zeros(10, 3), ["M1 001", "M1 002", "M1 002"])
+    with pytest.raises(ValueError, match="eşlenemiyor"):
+        load_v2_session(cfg, "indy_20200106_01")                             # tekrarlı ad
+    _write_cache(cfg, "indy_20200107_01", torch.zeros(10, 2), None)
+    with pytest.raises(ValueError, match="kanal adı yok"):
+        load_v2_session(cfg, "indy_20200107_01")
+
+
+def test_add_channel_names_from_mat(tmp_path: Path) -> None:
+    """Eski önbelleğe .mat'tan (HDF5 referanslı chan_names) kanal adı eklenir; ikinci çağrı dokunmaz."""
+    h5py = pytest.importorskip("h5py")
+    import numpy as np
+
+    from src.data.primate import add_channel_names, cached_channel_names, read_channel_names
+    cfg = _channel_cfg(tmp_path)
+    names = ["M1 001", "S1 001"]
+    with h5py.File(tmp_path / "indy_20200105_01.mat", "w") as f:
+        refs = []
+        for i, a in enumerate(names):
+            f.create_dataset(f"#refs#/{i}", data=np.array([[ord(c)] for c in a], dtype=np.uint16))
+            refs.append(f[f"#refs#/{i}"].ref)
+        f.create_dataset("chan_names", data=np.array([refs], dtype=h5py.ref_dtype))
+    assert read_channel_names(tmp_path / "indy_20200105_01.mat") == names
+    _write_cache(cfg, "indy_20200105_01", torch.zeros(10, 2), None)
+    assert add_channel_names(cfg["data"], "indy_20200105_01") is True
+    assert cached_channel_names(cfg["data"], "indy_20200105_01") == names
+    assert add_channel_names(cfg["data"], "indy_20200105_01") is False
+    _write_cache(cfg, "indy_20200106_01", torch.zeros(10, 3), None)
+    (tmp_path / "indy_20200106_01.mat").write_bytes((tmp_path / "indy_20200105_01.mat").read_bytes())
+    with pytest.raises(ValueError, match="kanal"):
+        add_channel_names(cfg["data"], "indy_20200106_01")                   # ad sayısı ≠ kanal sayısı
+
+
 def test_tune_sessions_disjoint_from_test() -> None:
     """Ayar oturumları test oturumlarından ayrı (KR-049, hakem raporu madde 2); çakışma hata."""
     check_tune_disjoint(CFG)

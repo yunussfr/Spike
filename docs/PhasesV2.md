@@ -216,14 +216,14 @@ Kurallar:
 
 ---
 
-## Faz V8 — Çoklu-gün omurgası, hayvan başına oturum rolleri, ikinci veri seti (KR-051)  ⏳ Kod hazır (Dryad yükleyicisi denetimden sonra), koşu bekliyor
+## Faz V8 — Çoklu-gün omurgası, hayvan başına oturum rolleri, ikinci veri seti (KR-051)  ⏳ Kod hazır, Zenodo denetimi geçti (KR-052), Indy / Loco koşuları Colab'da; Dryad ertelendi (KR-053, teknik borç)
 
 **Hedef:** Omurga tek günün (Day-0) kanal profilini ezberliyor mu? Gerçek geçmiş günlerle (ÖN) eğitilen omurga (M) ile yalnız Day-0 omurgası (S) aynı V7 çevrimiçi sistemiyle (ReFIT, BOCPD, ölü kanal, Degenhart, beyincik, duygu uzayı) karşılaştırılır. Plan: `docs/PlanV8.md`; kurallar §12.21.
 
 **Roller:** Indy ÖN 7 oturum (2016-04), Day-0 0622, AYAR değişmez, TEST 0630 / 20170131 + EK 6 oturum. Loco ÖN 0210 / 0213, Day-0 0214, AYAR 0216 / 0217 / 0227, TEST 0215 / 0301 + EK 0228 / 0302. Dryad (Chewie, Mihili, Han, Lando) ayarsız; roller denetimden sonra.
 
 **Adımlar:**
-0. Denetim (`scripts/audit_sessions.py` → `results/v8/audit.md`): ÖN oturumlarının kanal düzeni Day-0 ile aynı mı; Dryad dosya yapısı. Kapı: rol tablosu burada kesinleşir.
+0. Denetim (`scripts/audit_sessions.py` → `results/v8/audit.md`): ÖN oturumlarının kanal düzeni Day-0 ile aynı mı; Dryad dosya yapısı. Kapı: rol tablosu burada kesinleşir. **Zenodo ✓ (2026-11-14):** Indy ÖN ada göre Day-0'ın 96 M1 kanalına eşleniyor (KR-052), Loco aynı düzen. **Dryad ✗ ertelendi:** 30 ms, deneme kesitli, sıralanmış birimler, Han / Lando S1, konum yok → teknik borç (KR-053, PlanV8 "Teknik borç: Dryad").
 1. Veri: `session_roles` / `check_roles`, `--only pre | ext` indirme; Dryad yükleyicisi (denetimden sonra) ve parça içi hız türevi.
 2. Eğitim: `experiments/v2_pretrain.py` `multiday` aşaması (`configs/v2_pretrain_v8.yaml`), `day0` kolu aynı config'le.
 3. Çevrimiçi: `experiments/v2_v7.py --config configs/v2_v8.yaml --ckpt-stage day0 | multiday --protocol tune | test | ext`.

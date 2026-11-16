@@ -14,7 +14,10 @@ md5 doğrulaması NeuroBench'in `check_integrity`'si ile yapılır; doğru dosya
 """
 
 import argparse
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # Colab: proje kurulu değil, `src` kökten bulunur
 
 from neurobench.datasets.primate_reaching import PrimateReaching
 from neurobench.datasets.utils import check_integrity, download_url

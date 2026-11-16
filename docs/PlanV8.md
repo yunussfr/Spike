@@ -9,8 +9,8 @@ bütün bileşenleri (ReFIT, BOCPD, ölü kanal, Degenhart, beyincik, duygu uzay
 
 Doğrulanan veri durumu:
 - Zenodo 583331: Indy 37 oturum (Day-0'dan önce 7 tane), Loco 10 oturum (eski Day-0 ilk oturum).
-- Dryad xd2547dkt (CC0): Chewie 10, Mihili 6, Han 5, Lando 3 oturum. Yalnız konum var, hız yok. Dosyanın iç
-  yapısı (alan adları, kutu genişliği, deneme mi sürekli mi) henüz **doğrulanmadı**.
+- Dryad xd2547dkt (CC0): Chewie 10, Mihili 6, Han 5, Lando 3 oturum. ~~Yalnız konum var, hız yok.~~ Adım 0
+  denetimi (2026-11-14): `vel` var, `pos` yok; 30 ms, deneme kesitli, sıralanmış birimler. Bkz. "Teknik borç: Dryad".
 
 Senin kararların: Loco'da Day-0 kaydırılacak; Dryad'dan dört maymun da kullanılacak; Indy testi 2 NeuroBench + 6 ek.
 
@@ -45,7 +45,7 @@ kendiliğinden "testten önceki son eğitim günü" olur.
 olduğu gibi kullanılır. Dryad'da rol: ÖN / Day-0 / TEST.
 *Neden:* Dryad böylece gerçek bir dış doğrulama olur; iki veri seti birbirinin sonucunu etkileyemez.
 
-**5. Dryad'da hız, konumun türevinden.** Merkezî fark, yalnız kesintisiz parçaların içinde (deneme sınırını
+**5. Dryad'da hız, konumun türevinden.** *(Geçersiz: Dryad'da `vel` hazır; bkz. Teknik borç D4.)* Merkezî fark, yalnız kesintisiz parçaların içinde (deneme sınırını
 aşmadan). NeuroBench de hızı konumun gradyanından alıyor; yöntem aynı olur.
 
 ### Oturum rolleri
@@ -160,3 +160,28 @@ Sonuç üç biçimde çıkabilir; sayı vaat edemem:
 - Dryad'da sıralanmış birimler: birimi olmayan elektrot 0 sayar, ölü kanal dedektörünü tetikleyebilir.
 - Han ve Lando büyük olasılıkla S1 (duyu korteksi) ve az oturumlu; ayrı satırda raporlanır, ana iddiaya katılmaz.
 - Loco'da yalnız 2 geçmiş gün var (4 günlük aralık); etkisi küçük çıkabilir.
+
+## Teknik borç: Dryad (Adım 0 bulguları, 2026-11-14; karar ertelendi, KR-053)
+
+Zenodo kapısı geçti (Indy ÖN 7/7 Day-0'ın 96 M1 kanalına ada göre eşleniyor, KR-052; Loco 10/10 aynı düzen).
+Indy / Loco koşuları Dryad'ı beklemez. Dryad denetimi (`results/v8/audit.md`, maymun başına yalnız ilk dosya:
+Chewie 20150630, Mihili 20140217, Han 20171127, Lando 20170731) planın dört varsayımını bozdu. Karar kullanıcı
+tarafından sonraya bırakıldı; çözülene kadar Dryad yükleyicisi yazılmaz, Dryad koşusu yapılmaz.
+
+| # | Planda | Denetimde | Sorun | Öneri (onaylanmadı) |
+|---|---|---|---|---|
+| D1 | 4 ms; değilse kendi `dt_ms`'i | `bin_size` = **30 ms**; deneme kesitli (Chewie 178, Mihili 208, Han 251, Lando 371 deneme; deneme 60–231 kutu, Mihili'de bir deneme 997); oturum ~12–20 dk | `tau_mem_fast` 4–40 ms ve okuma τ'larının 16 / 32 ms'si adımın altında → hızlı popülasyon neredeyse belleksiz; "aynı hiperparametre, ayarsız" yalnız biçimsel | 30 ms ile koş, sapmayı sınırlılık olarak raporla; kutu bölerek yapay çözünürlük üretme. Alternatif: Dryad'ı V8'den çıkar |
+| D2 | birimler elektrot başına toplanır, sabit C | yalnız sıralanmış birimler: Chewie M1 44 birim / 30 elektrot, Mihili M1 44 / 33 + PMd 104 / 62, Han 23 / 22, Lando 46 / 39 | birimi olan elektrot kümesi günden güne değişir → C oturumlar arasında sabit değil; eksik elektrot ölü kanal dedektörünü tetikleyebilir | sabit elektrot ızgarası (dizi başına 1–96; Mihili M1 + PMd 192), birimsiz elektrot 0 |
+| D3 | dört maymun motor korteks | Han ve Lando `LeftS1Area2` (somatosensoriyel) | farklı bölge, az kanal | dahil, ayrı satır (S1), ana iddiaya katılmaz; ya da çıkar |
+| D4 | konum var, hız türevle (§12.15 ReFIT için imleç p ve hedef g, mm) | `pos` yok, **`vel` hazır** (2 × T); hedef yalnız açı `tgtDir`: Chewie / Mihili radyan, Han / Lando derece; `vel` birimi bilinmiyor | ReFIT p(t), g(t) ister; `refit.r_d`, `r_on` mm cinsinden | p = deneme içi `vel` integrali (center-out, merkezden başlar); g = R̂·(cos, sin)(tgtDir), R̂ = Day-0 train denemelerinde uç nokta medyanı; açı birimi dosya başına algılanır. §12.15 eki gerekir |
+
+Ek borçlar:
+- Denetim 24 dosyanın 4'ünü gördü. Elektrot kümesinin günler arası değişimi ve Chewie 2015 / 2016 implant
+  sorusu için kalan 20 dosya Drive'a (`Spike_colab/dryad/`) konup denetim tekrarlanmalı.
+- `vel` birimi için denetime hız büyüklüğü yüzdelikleri ve deneme sonu yer değiştirmesi eklenmeli
+  (~8 → cm, ~80 → mm).
+- Plandaki "yalnız konum var, hız yok" ve Strateji 5 (hız konum türevinden) Dryad için geçersiz; `velocity_from_position`
+  (`src/data/trialdata.py`) Dryad'da kullanılmayacak (kod ve testi kalır).
+- `idx_trial_end` bazı denemelerde `nan`; denemeler arası boşluk (ITI) dosyada yok, ardışık eklemede süreksizlik olur.
+- Denetim tablosunda Indy ÖN "sessiz kanal" 192 kanal üzerinden sayılıyor (M1 bloğunda 4–7); raporlama kusuru.
+- Kalan karar kalemleri: D1–D4, Dryad rol tablosu, §12.15 / §12.21 ekleri (ARCHITECTURE.md, kullanıcı onayıyla).

@@ -117,13 +117,13 @@ seed 100–102: Indy 0,769 / 0,770 / 0,787, Loco 0,706 / 0,719 / 0,713. Augmenta
 # Faz V8 (KR-051): çoklu-gün omurgası
 
 Kurallar ARCHITECTURE.md §12.21, plan `docs/PlanV8.md`. Drive klasörü aynı: `Drive'ım/Spike_colab/`. V8 çıktıları
-V7'ninkilerle karışmasın diye ayrı alt klasörlere yazılır: `cache/`, `runs_v8/`, `runs_v8_online/`, `v8_tablolar/`.
+V7'ninkilerle karışmasın diye ayrı alt klasörlere yazılır: `mat/`, `cache/`, `runs_v8/`, `runs_v8_online/`, `v8_tablolar/`.
 
 ## Sıra
 
 | # | Defter | Ayar | Çıktı | Süre (yaklaşık) |
 |---|---|---|---|---|
-| 1 | `v8_veri.ipynb` | CPU yeter | `cache/` (tüm rol oturumları), `v8_audit.md` | 30–60 dk |
+| 1 | `v8_veri.ipynb` | CPU, yüksek RAM (paralel üretim) | `mat/` (ham .mat, ~25 GB), `cache/` (tüm rol oturumları), `v8_audit.md` | ilk koşu 20–40 dk; sonrakiler Drive'dan, indirme yok |
 | 2 | `v8_egitim.ipynb` | `HAYVAN`, `KIP = "ayar"`, `FINETUNE = "full"` | `runs_v8/` (seed 100–102, M ve S) | hayvan başına birkaç saat |
 | 2b | `v8_egitim.ipynb` | `FINETUNE = "readout"` | M'nin omurga-donuk varyantı | M kadar |
 | 3 | `v8_cevrimici.ipynb` | `PROTOKOL = "tune"` | ayar tablosu; burada `multiday.finetune` ve öteki ayarlar seçilir | hayvan başına birkaç saat |

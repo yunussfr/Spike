@@ -15,7 +15,7 @@ from typing import Any
 
 import torch
 
-from src.data.primate import Session, load_session
+from src.data.primate import Session, cached_channel_names, load_session
 
 
 def check_time(cfg: dict[str, Any]) -> float:
@@ -37,9 +37,39 @@ def ms_to_steps(ms: float, dt_ms: float) -> int:
 
 
 def load_v2_session(cfg: dict[str, Any], name: str) -> Session:
-    """Oturumu Δt ızgarasında yükler (önbellek yoksa NeuroBench'ten üretir). x: [n, C] ham sayım, y: [n, 2]."""
+    """Oturumu Δt ızgarasında yükler (önbellek yoksa NeuroBench'ten üretir). x: [n, C] ham sayım, y: [n, 2].
+
+    `data.align_channels: true` (V8, KR-052): kanallar hayvanın Day-0'ının kanal adlarına göre seçilir ve
+    Day-0 sırasına dizilir (Indy ÖN: 192 kanal M1 + S1 → Day-0'ın 96 M1 kanalı)."""
     check_time(cfg)
-    return load_session(cfg, name)
+    s = load_session(cfg, name)
+    if cfg["data"].get("align_channels"):
+        s = align_channels(cfg, s)
+    return s
+
+
+def align_channels(cfg: dict[str, Any], s: Session) -> Session:
+    """x'in sütunlarını Day-0'ın kanal adlarına göre seçer. Ad eksik / tekrarlı → ValueError. x: [n, C] → [n, C_day0]"""
+    d = cfg["data"]
+    primate = next((p for p in cfg["primates"] if p.lower() == session_animal(s.name)), None)
+    if primate is None:
+        return s                                                             # rolsüz oturum (ör. Dryad): dokunulmaz
+    day0 = cfg["primates"][primate][0]
+    ref, names = cached_channel_names(d, day0), cached_channel_names(d, s.name)
+    if ref is None or names is None:
+        eksik = [n for n, v in ((day0, ref), (s.name, names)) if v is None]
+        raise ValueError(f"align_channels: önbellekte kanal adı yok: {eksik} (scripts/add_channel_names.py)")
+    if names == ref:
+        return s
+    where: dict[str, list[int]] = {}
+    for i, a in enumerate(names):
+        where.setdefault(a, []).append(i)
+    missing = [a for a in ref if a not in where]
+    dup = [a for a in ref if len(where.get(a, [])) > 1]
+    if missing or dup:
+        raise ValueError(f"align_channels: {s.name} Day-0'a ({day0}) eşlenemiyor; eksik {missing[:5]}, tekrarlı {dup[:5]}")
+    idx = torch.tensor([where[a][0] for a in ref])
+    return Session(s.name, s.x[:, idx], s.y, s.val_start, s.test_start)
 
 
 def train_window_starts(session: Session, cfg: dict[str, Any]) -> torch.Tensor:
