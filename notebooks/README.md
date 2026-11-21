@@ -151,3 +151,45 @@ Dryad için: https://doi.org/10.5061/dryad.xd2547dkt sayfasından en az `Chewie_
 2. **Ayar eğitiminden sonra**: Day-0 val R² iki kolda yakın mı (Indy ≈ 0,77)? Augmentation ya da ÖN, Day-0'ı
    belirgin düşürdüyse rapor eğitimine geçmeden karar verelim.
 3. **Ayar tablosundan sonra**: `multiday.finetune` seçimi ve KR kaydı; ancak ondan sonra rapor seed'leri.
+
+---
+
+# Faz V9 (KR-054–KR-056): donuk dünya modeli öğretmenli giriş uyumu
+
+Kurallar ARCHITECTURE.md §12.2 (V9 maddeleri) ve §12.22–§12.28, plan `docs/PlanV9.md`, kaynak `docs/spike_v9_mimari.md`.
+Drive klasörü aynı (`Drive'ım/Spike_colab/`). V9 çıktıları ayrı alt klasörlerde: `runs_v9/` (#14 eğitimi),
+`runs_v9_online/` (tüm faz koşuları), `v9_refs/` (WM, referanslar, sensör kalibrasyonu), `gates/` (K0–K6 ve ön kayıt),
+`v9_tablolar/`. V8 checkpoint'leri (`runs_v8/`) ve önbellekler (`cache/`) olduğu gibi kullanılır.
+
+Defterler `notebooks/make_v9_notebooks.py`'den üretilir (elle düzenleme yerine betiği değiştir).
+
+## Hazırlık (bilgisayarında)
+
+```bash
+uv run python notebooks/paketle.py --yalniz-kod
+```
+
+`spike_kod.zip`'i `Drive'ım/Spike_colab/` içine yükle (eskisinin üzerine). Veri zip'i gerekmez: önbellekler Drive'da.
+
+## Sıra
+
+| # | Defter | Ayar | Çıktı | Durma noktası |
+|---|---|---|---|---|
+| 1 | `v9_veri.ipynb` | CPU, yüksek RAM | 3 yeni Indy AYAR önbelleği (~455 MB) | kanal hizalaması |
+| 2 | `v9_egitim.ipynb` | GPU, `KIP = "ayar"` | `runs_v9/` (#14, seed 100–102) | Day-0 val R² (Indy ≈ 0,77) |
+| 3 | `v9_f0_f1.ipynb` | GPU, `BACKBONE = "v8"` | F1 WM, F0 teşhis | K0, K1 |
+| 4 | `v9_f2_f3.ipynb` | GPU, `BACKBONE = "v8"` | enjeksiyon, sensör kalibrasyonu | K2, K3 |
+| 5 | `v9_f4_f5.ipynb` | GPU, önce `v8`, sonra `v9aug` | okuma taraması, entegrasyon, ön kayıt | K4, K5, F5 tablosu |
+| 6 | `v9_egitim.ipynb` | `KIP = "rapor"` | `runs_v9/` (seed 0–4) | — |
+| 7 | `v9_f6_test.ipynb` | `PROTOKOL = "test"`, sonra `"ext"`; iki omurga | TEST / EK tabloları | — |
+| 8 | `v9_f7_sim.ipynb` | GPU | kapalı döngü simülatörü | K6 |
+
+2 ile 3–5 paralel koşabilir (farklı sekmeler). Her hayvan kendi sekmesinde (`HAYVAN = "indy"` / `"loco"`).
+Her defterde önce `DUMAN = True` ile tek seed denenebilir (kapı sonuçları karar için kullanılmaz).
+
+## Kurallar
+
+- F0–F5 yalnız ÖN, Day-0 ve AYAR oturumlarına dokunur; test oturumları yalnız F6'da, ön kayıtlı config'le, bir kez.
+- Kapı kalırsa önceden kayıtlı geri dönüş sonraki fazlarda kendiliğinden uygulanır (`v9.fallback: auto`), ama her
+  durma noktasında sonuçları Claude'a getir: kararlar KR'ye işlenmeden bir sonraki faza geçilmez.
+- Yerel duman: `uv run python scripts/v9_smoke.py --out <klasör>` (sentetik veri; tüm fazlar uçtan uca).
