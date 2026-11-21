@@ -32,12 +32,17 @@ class Prepared:
     y_sd: torch.Tensor                    # [D]
     starts: torch.Tensor                  # [W] train pencere başlangıçları
     z0: torch.Tensor | None = None        # [C] sıfır sayımın x_norm'u (ölü kanal dedektörü, augmentation; KR-049)
+    z: torch.Tensor | None = None         # [n, C] kırpma öncesi z-skoru (V9, §12.22; keep_raw)
+    counts: torch.Tensor | None = None    # [n, C] ham sayımlar (V9 sensörü, WM Poisson okuması; keep_raw)
+    zc0: torch.Tensor | None = None       # [C] sıfır sayımın kırpma öncesi z'si (V9 ölü kanal; keep_raw)
 
 
-def prepare_session(cfg: dict[str, Any], s: Session, device: torch.device, stats_from: Session | None = None) -> Prepared:
+def prepare_session(cfg: dict[str, Any], s: Session, device: torch.device, stats_from: Session | None = None,
+                    keep_raw: bool = False) -> Prepared:
     """Kodlayıcı ve hedef istatistikleri `stats_from`'un train diliminden (varsayılan: s'nin kendisi).
 
     Günler arası değerlendirmede Day-k oturumu Day-0'ın istatistikleriyle kodlanır (Day-k'ye uyum yok).
+    keep_raw (V9): kırpma öncesi z [n, C] ve ham sayımlar [n, C] de tutulur (aynı Day-0 istatistikleriyle).
     """
     ref = stats_from or s
     tr = ref.split("train")
@@ -47,8 +52,13 @@ def prepare_session(cfg: dict[str, Any], s: Session, device: torch.device, stats
         mu, sd = ref.y[tr].mean(0), ref.y[tr].std(0)
     else:
         mu, sd = torch.zeros(s.y.shape[1]), torch.ones(s.y.shape[1])
-    return Prepared(s, enc.normalize(s.x).to(device), ((s.y - mu) / sd).to(device), mu.to(device), sd.to(device),
-                    train_window_starts(s, cfg), enc.normalize(torch.zeros(1, s.D_in))[0].to(device))
+    p = Prepared(s, enc.normalize(s.x).to(device), ((s.y - mu) / sd).to(device), mu.to(device), sd.to(device),
+                 train_window_starts(s, cfg), enc.normalize(torch.zeros(1, s.D_in))[0].to(device))
+    if keep_raw:
+        p.z = enc.zscore(s.x).to(device)                                     # [n, C]
+        p.counts = s.x.float().to(device)                                    # [n, C]
+        p.zc0 = enc.zscore(torch.zeros(1, s.D_in))[0].to(device)             # [C]
+    return p
 
 
 @dataclass

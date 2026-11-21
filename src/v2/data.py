@@ -164,6 +164,39 @@ def check_roles(cfg: dict[str, Any]) -> None:
                     raise ValueError(f"{primate}.{role}: {n} data.{fk}'te yok")
 
 
+INJECT_PARTS = {"pre": ("train", "val", "test"), "day0": ("val",)}   # KR-056: enjeksiyon yalnız ÖN ve Day-0 val
+REF_ROLES = ("pre", "day0")                                            # V9 referansları (WM, G0 önseli, L0, U_h)
+
+
+def session_role(cfg: dict[str, Any], primate: str, name: str) -> str:
+    """Oturumun rolü: pre | day0 | tune | test | ext; rolsüzse ValueError."""
+    r = session_roles(cfg, primate)
+    for role, names in (("pre", r.pre), ("day0", [r.day0]), ("tune", r.tune), ("test", r.test), ("ext", r.ext)):
+        if name in names:
+            return role
+    raise ValueError(f"{primate}: {name} hiçbir rolde değil")
+
+
+def check_v9_sources(cfg: dict[str, Any], primate: str, name: str, use: str, part: str | None = None) -> None:
+    """V9 kaynak kuralı (KV6 V9 maddesi, KR-056); ihlal → ValueError.
+
+    use = "inject": yalnız ÖN oturumları ve Day-0'ın val dilimi.
+    use = "ref":    referans istatistikleri (WM, G0 önseli, sensör L0, U_h, ε̄0 / ĉ0) yalnız ÖN + Day-0.
+    use = "tune":   hiperparametre seçimi ve a*_m'nin G_m / C_m tahmini yalnız AYAR oturumlarında.
+    TEST / EK oturumları hiçbir kullanıma kaynak olamaz."""
+    role = session_role(cfg, primate, name)
+    if use == "inject":
+        ok = role in INJECT_PARTS and part in INJECT_PARTS[role]
+    elif use == "ref":
+        ok = role in REF_ROLES
+    elif use == "tune":
+        ok = role == "tune"
+    else:
+        raise ValueError(f"bilinmeyen kullanım: {use}")
+    if not ok:
+        raise ValueError(f"KR-056: {name} ({role}, dilim {part}) '{use}' için kaynak olamaz")
+
+
 def check_tune_disjoint(cfg: dict[str, Any]) -> None:
     """Ayar oturumları (`tune_primates`) test oturumlarından (`primates`) ayrı olmalı (KV6, KR-049).
 

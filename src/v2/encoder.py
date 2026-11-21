@@ -5,7 +5,7 @@
   x_norm = c · tanh(z / c)
   x̄(t)   = α·x̄(t−1) + (1 − α)·x_norm(t),   α = exp(−Δt / τ_smooth)   (beyincik hedefi, §12.5)
 
-x_norm noktasal (durumsuz) bir dönüşümdür; yalnızca x̄ durum taşır. Öğrenmez (`update` yok).
+x_norm noktasal (durumsuz) bir dönüşümdür (V9: `zscore` + `clip_fn` ayrı da çağrılabilir); yalnızca x̄ durum taşır. Öğrenmez (`update` yok).
 """
 
 import math
@@ -44,12 +44,19 @@ class SpikeEncoderV2(nn.Module):
         self.std.copy_(a.std(0).clamp(min=self.std_min))
         self.fitted = True
 
-    def normalize(self, x: torch.Tensor) -> torch.Tensor:
-        """Durumsuz dönüşüm; herhangi bir şekil [..., C] → aynı şekil."""
+    def zscore(self, x: torch.Tensor) -> torch.Tensor:
+        """Kırpma öncesi z-skoru (V9, §12.22): z = (√(x + c_A) − μ_ch)/(σ_ch + ε). [..., C] → aynı şekil."""
         if not self.fitted:
             raise RuntimeError("SpikeEncoderV2.fit(x_train) önce çağrılmalı")
-        z = (self.anscombe(x.float()) - self.mean) / (self.std + self.eps)
+        return (self.anscombe(x.float()) - self.mean) / (self.std + self.eps)
+
+    def clip_fn(self, z: torch.Tensor) -> torch.Tensor:
+        """Yumuşak kırpma c·tanh(z/c). [..., C] → aynı şekil."""
         return self.clip * torch.tanh(z / self.clip)
+
+    def normalize(self, x: torch.Tensor) -> torch.Tensor:
+        """Durumsuz dönüşüm; herhangi bir şekil [..., C] → aynı şekil. normalize = clip_fn ∘ zscore."""
+        return self.clip_fn(self.zscore(x))
 
     def reset_state(self, batch_size: int = 1) -> None:
         self.x_smooth = torch.zeros(batch_size, self.C, device=self.mean.device)

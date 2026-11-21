@@ -1,0 +1,22 @@
+# Faz V9 (KR-054) #14: M kolu, genişletilmiş augmentation (§12.19 eki, §12.27). V8 M ile paralel eğitilir; F5'te
+# A ve D9 iki omurgada (--backbone-tag v8 | v9aug) karşılaştırılır.
+# Koşu (hayvan × seed ayrı süreç, KR-043):
+#   uv run python experiments/v2_pretrain.py --config configs/v2_pretrain_v9.yaml --primates indy --seeds 100 --stages multiday
+base: v2_v9.yaml
+
+experiment:
+  name: v2_pretrain_v9
+
+augment:
+  enabled: true
+  p_drop: 0.5
+  k_max_frac: 0.2
+  p_gain: 0.5
+  sigma_gain: 0.3            # #14: 0,2 → 0,3 (Sussillo vd. 2016)
+  sigma_bias: 0.2
+  sigma_global: 0.2          # #14: pencere başına küresel kazanç
+  sigma_offset: 0.1          # #14: pencere başına ortak ofset
+  p_swap: 0.2                # #14: kanal takası olasılığı
+  swap_frac: 0.1
+
+stages: [multiday]
