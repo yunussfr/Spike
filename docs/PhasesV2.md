@@ -1,6 +1,6 @@
 # Uygulama Fazları — Spike v2
 
-Bu dosya, `docs/spike_v2_mimari_spesifikasyon.md`'deki **Spike v2** mimarisinin fazlara bölünmüş uygulama planıdır. v1 fazları (`docs/PHASES.md`, Faz 0–6) kayıt olarak durur; v2 fazları **V0–V6** diye numaralanır, karıştırılmaz.
+Bu dosya, `docs/spike_v2_mimari_spesifikasyon.md`'deki **Spike v2** mimarisinin fazlara bölünmüş uygulama planıdır. v1 fazları (`docs/PHASES.md`, Faz 0–6) kayıt olarak durur; v2 fazları **V0–V9** diye numaralanır, karıştırılmaz.
 
 Kurallar:
 - Bir fazın **çıkış kriteri** sağlanmadan sonraki faza geçilmez.
@@ -242,6 +242,41 @@ Kurallar:
 
 ---
 
+## Faz V9 — Donuk dünya modeli öğretmenli giriş uyumu, CUSUM → HMM sensör, gecikme telafili Kalman okuma (KR-054–KR-056)  ⏳ Kod hazır, Colab koşuları bekliyor (2026-11-21; testler 187/187, sentetik duman F0–F7 uçtan uca)
+
+**Hedef:** Etiketsiz, kanal-yerel giriş plastisitesi (G0 / G1 / G2, donuk Beyincik-WM öğretmenli) ve kalibre sensörle (CUSUM → HMM, eylem başına Bayes kapıları) kapılanan okuma uyumu, günler arası kaymada ve elektrot kaybında R5 / G0'ı, eşlenmiş sabit regülatörleri (P9) ve karıştırılmış regülatörleri (C9) geçiyor mu? Çıta R5 (V8 AYAR Day-k Indy 0,543 / Loco 0,261). Kaynak `docs/spike_v9_mimari.md`; kurallar ARCHITECTURE.md §12.2 (V9 maddeleri), §12.22–§12.28; plan `docs/PlanV9.md`.
+
+**Omurga:** M kolu (`multiday`, `finetune: full`). F0–F4 V8 M checkpoint'leriyle; #14 augmentation'lı yeni M (`configs/v2_pretrain_v9.yaml`) paralel eğitilir; F5'te iki omurga.
+
+**Roller:** V8 ile aynı; Indy AYAR + `indy_20160927_04`, `indy_20161011_03`, `indy_20161206_02` (KR-055) → 6 oturum. Loco AYAR 3.
+
+**Alt fazlar ve kapılar** (kapı betikleri `gates/K*.json` yazar; kalan kapıda önceden kayıtlı geri dönüş):
+
+| Alt faz | İçerik | Kapı | Geri dönüş |
+|---|---|---|---|
+| F0 Teşhis | +114 gün Indy oturumunda kanal başına işaretli u_ck ve denge D_k; ham izlerin λ_max/tr(R); NLMS-dc 1/3/10/30/100·η_0; Day-0 ve ÖN'de ρ_c, φ_c, gün içi kayma, n_eff, basıklık; R5 (a, b) yörüngesi × hız yönü (davranış sızıntısı) | K0: işaretli kanal kayması büyük ama ortalama z² ≈ 1 mi? | referans istatistikleri gözden geçirilir, F1'e geçilir |
+| F1 WM | Day-0 train'de q ve adım taraması; ε̄0, ĉ0, r_i Day-0 val'de | K1: SS_100, fp-bps, co-bps > 0 (hayvan başına) | FB1: statik FA öğretmeni ya da G1 yok |
+| F2 Enjeksiyon | Day-0 val ve ÖN dilimlerine bilinen bozulmalar (kazanç / ofset yürüyüşü, küresel oran düşüşü, ölü kanal, kimlik takası, gün sınırı, davranış sızıntısı) | K2: G0 Day-0 bedeli ≤ R5; G1 kurtarma ≥ G0; çöküş yok | G0'da dur |
+| F3 Sensör | Bir-günü-referans eşleme, enjeksiyon, AYAR'da karar ilgisi, a*_m tahmini | K3: yanlış alarm ≤ %5–10 / 10 dk, gecikme medyan ≤ 5 s / %90 ≤ 15 s, AUROC > enerji skoru | kapısız: G0 hep açık, sensör yalnız izler, BF yok |
+| F4 Okuma | NLMS-dc → KF (k taraması), Q / R ayrımı, yanlış sakinlik enjeksiyonuyla BF | K4: 3·η_0 üstünde kararlı, KF ≥ NLMS-dc − ε_eq | NLMS-dc ile devam |
+| F5 Entegrasyon | Genişletilmiş AYAR (Indy 6, Loco 3), iki omurga; tüm seçimler `configs/v2_v9_prereg.yaml`'a dondurulur | K5: D9 ≥ R5 ve D9, C9 ile P9'dan iyi mi; yön tutarlılığı | hangi bileşen kapıyı geçtiyse o raporlanır |
+| F6 TEST | Tek koşu, rapor seed'leri 0–4, TEST + EK ayrı tablo; oturum birimi, Holm | rapor | — |
+| F7 V9-sim | Kapalı döngü simülatörü (sentetik kullanıcı, Poisson LDS kodlayıcı-beyin, kayma enjeksiyonu, efference copy) | K6: bilinen kapalı döngü olgularını yeniden üretme | yalnız açık döngü raporu |
+
+**Ablasyon kodları:** ARCHITECTURE.md §12.27. **Birincil aile (Holm):** D9 − R5, D9 − G0, D9 − P9, D9 − C9. **İkincil:** G1 − G0, G0 − R5, KF − NLMS-dc, BF − yok (yanlış sakinlik), S-HMM − S-BOC(wm_z).
+
+**Testler:** `tests/v2/test_v9_*.py` — WM (sentetik LDS geri kazanımı, ε = R·S⁻¹·e, nedensellik), giriş (G0 önsel davranışı, G1 Day-0'da sıfır adım, log-det ile a ↛ 0, sınırlar, çapa, sıfırlama, G2), sensör (durağan yanlış alarm, oran düşüşü tespiti, FIR, HMM, FDR), okuma (bayat NLMS ıraksar / NLMS-dc kararlı, Joseph PSD, WoLF, BF, Dom), akış (sızıntı yok, KV5, graf = eager, model değişmez, W_in sabit, e_v girişe ulaşmaz), enjeksiyon (deterministik, izinli dilimler), roller (AYAR 6), augmentation #14, simülatör.
+
+**Koşu sırası (Colab, `notebooks/v9_*.ipynb`):** veri (3 yeni AYAR oturumu) ∥ #14 eğitimi → F0 + F1 → F2 + F3 → F4 + F5 (AYAR, seed 100–102) → F6 (seed 0–4, TEST + EK) → F7.
+
+**Çıkış kriteri:**
+- K0–K6 raporları yazılmış; her kalan kapının geri dönüşü KR ile kayıtlı.
+- Ön kayıt dosyası F6'dan önce dondurulmuş, hash'i KR'de.
+- Birincil aile TEST'te oturum birimli kesin Wilcoxon + Holm ile raporlanmış; Day-0 maliyeti her giriş kuralı için; KV7 bant dışılığı her koşulda.
+- Sonuç dört yanıttan biriyle yorumlanmış: (1) D9 > R5 ve D9 > P9, C9; (2) yalnız giriş katmanı (G0 / G1) R5'i geçer; (3) G0 ≈ R5, giriş plastisitesi katkısız; (4) V9 R5'in altında.
+
+---
+
 ## Faz özeti
 
 | Faz | Ana çıktı | Koşul |
@@ -255,3 +290,4 @@ Kurallar:
 | V6 | Kayma ve elektrot kaybı deneyi | A, B, P, C, D, E (+ Bg, Pg) |
 | V7 | BOCPD sensörü (CR), ölü kanal, Degenhart, sönümlü ReFIT, augmentation, tonik / fazik iş bölümü; oturum birimli istatistik, test dışı ayar | A, B7, R5, G7, P7, C7, D7 (+ ablasyonlar, beyincik ailesi) |
 | V8 | Çoklu-gün omurgası (ÖN + Day-0), hayvan başına oturum rolleri, EK test oturumları, Dryad dış doğrulaması | V7 ailesi × omurga S / M |
+| V9 | Donuk Beyincik-WM öğretmenli giriş uyumu (G0 / G1 / G2), CUSUM → HMM sensör, gecikme telafili alt-uzay Kalman okuma, BF konsolidasyon, kapalı döngü simülatörü; F0–F7 kapılı alt fazlar, Indy AYAR 6 | A, R5/R60/R120, G0…G2, H, S-BOC / S-HMM, NLMS / NLMS-dc / KF / SB, D9, P9, C9, W8 × omurga M (V8, #14) |

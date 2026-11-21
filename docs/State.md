@@ -2,8 +2,24 @@
 
 Her gün sonunda güncellenir. En yeni gün en üstte.
 
-**Şu an:** Spike v2, V0–V6 tamamlandı (KR-048). Günler arası test Day-k R² v2-D 0,279 (A −0,066, v2-B 0,039, R5 0,251); D > B ve D > P destekleniyor, D > C desteklenmiyor. Oturum içi Indy 0,750 / Loco 0,710.
-**Açık kararlar:** v2 — sensör tespit gecikmesi (Indy 0131) ve elektrot kaybında sensörlü kapı (R5'in gerisinde). Loco KV7 ihlali raporlanıyor. v1 — θ(τ) "geçici", `γ_rec` = 1.0.
+**Şu an:** Faz V9 kodu hazır (KR-054–KR-056); Colab koşuları (F0 → F7) bekliyor. V8 AYAR çıtası R5 Day-k Indy 0,543 / Loco 0,261. V0–V6 tamam (KR-048); V7 / V8 günlükleri bu dosyada yok (sonuçlar Decision.md ve V9 dokümanında).
+**Açık kararlar:** V9 — kapı sonuçları (K0–K6) ve geri dönüşler, a*_m (F3), ön kayıt dosyasının hash'i (F5 sonu). Dryad ertelendi (KR-053). Loco KV7 ihlali raporlanıyor.
+
+---
+
+## 2026-11-20/21 — Faz V9: mimari ve kod (KR-054–KR-056)
+
+**Yaptıklarım**
+- [x] Kullanıcının V9 dokümanı depoya alındı (`docs/spike_v9_mimari.md`); plan `docs/PlanV9.md` (onay 2026-11-20).
+- [x] ARCHITECTURE.md: KV1–KV8 V9 maddeleri, §12.1 V9 araştırma sorusu, §12.13–§12.20 tarihsel notları, yeni §12.22–§12.28. Decision.md KR-054 (mimari, `multiday.finetune = full`), KR-055 (Indy AYAR +3: 0927_04, 1011_03, 1206_02; Zenodo'da yedek 18), KR-056 (KV6 istisnaları). PhasesV2 Faz V9 (F0–F7, K0–K6).
+- [x] Kod: Beyincik-WM (SSID + kararlı EM, DARE, Poisson okuma, K1 skorları, FB1), G0 / G1 / G1-P / G2 / LR / CORAL / EWMA, CUSUM → HMM sensör (varyant başına emisyon, S-BOC tabanları), NLMS-dc / alt-uzay KF (WoLF, Joseph) / SB / BF / baskınlık, enjeksiyon, 1 s CUDA Graph'lı V9 akışı, referans üretimi, F0–F7 betikleri, tablolar, simülatör, augmentation #14, 7 Colab defteri.
+- [x] Testler: `tests/v2/test_v9.py` 14 test (graf = eager GPU'da dahil); yerel duman `scripts/v9_smoke.py` sentetik veriyle.
+
+**Etkisi**
+- Ölçümde düzeltilenler (sentetik veride bulundu): Poisson GLM'in sönümsüz Newton adımı nadir kanallarda ıraksıyordu (n ile ölçekli L2 + sınırlı adım); co-bps NLB tanımına çekildi (tutulan kanal okuması sonsal gizile train'de); kazanç CUSUM'u blok sd'si ve basıklık quasi-ölçeğiyle (ağır kuyrukta yanlış alarm).
+
+**Açık**
+- Colab: v9_veri → v9_egitim (#14) ∥ v9_f0_f1 → v9_f2_f3 → v9_f4_f5 (v8, sonra v9aug) → v9_f6_test → v9_f7_sim. Her durma noktasında kapı raporları birlikte değerlendirilip KR'ye işlenir.
 
 ---
 

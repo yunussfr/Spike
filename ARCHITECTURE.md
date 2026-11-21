@@ -7,6 +7,7 @@ Bu dosya kod tabanının **değişmez kurallarını** tanımlar. Her yeni kod, h
 > - **Spike v2** (§12): çevrimdışı eğitilen zamansal omurga + çevrimiçi nöromodüle yerel uyum. Kuralları **KV1–KV8**. Kaynak: `docs/spike_v2_mimari_spesifikasyon.md`, fazlar: `docs/PhasesV2.md`.
 > - v2 kodu yalnızca §12'ye bağlıdır; v1 kuralları (ör. K1 sabit rezervuar, K7 k-WTA) v2 modüllerini bağlamaz. Aktif geliştirme hattı v2'dir.
 > - **2026-11-09 (KR-049):** v1 kodu master'dan kaldırıldı; `v1-final` git tag'inde durur. §1–§10 kayıt olarak kalır.
+> - **2026-11-20 (KR-054, Faz V9):** çevrimiçi sistem yeniden tanımlandı: donuk Beyincik-WM öğretmenli kanal kazancı / ofseti (G0 / G1 / G2), CUSUM → HMM sensör, gecikme telafili alt-uzay Kalman okuma, BF konsolidasyon, kapalı döngü simülatörü (§12.22–§12.28). Kaynak: `docs/spike_v9_mimari.md`; plan `docs/PlanV9.md`. KV1–KV8'in V9 biçimleri §12.2'deki "V9" maddeleridir; V5–V8 bileşenleri (§12.13–§12.20) tarihsel / ablasyon olarak durur.
 
 ---
 
@@ -423,6 +424,7 @@ Her deney üç konfigürasyonla koşulur:
 
 | Tarih | Değişiklik | Sebep |
 |---|---|---|
+| 2026-11-20 | KV1–KV8 V9 maddeleri, §12.1 V9 araştırma sorusu, yeni §12.22–§12.28 (V9): W_in matrisi tamamen donuk; giriş uyumu yalnız G0 (Day-0 / ÖN önselli Kalman moment izleme), G1 (donuk Beyincik-WM'nin kanal artığıyla öğrenen 2C kanal kazancı / ofseti), G2 (güvenilmez kanal doldurma); sensör işaretli kanal CUSUM'ları → yapışkan HMM, eylem başına Bayes kapıları; okuma gecikme telafili NLMS ve alt-uzay Kalman; BF konsolidasyon; duygu sözcükleri dört istatistiğin adı; kapalı döngü simülatörü. KV6'ya dört istisna (KR-056); Indy AYAR 6 oturum (KR-055) | KR-054: V8'de W_in kuralı çöktü, BOCPD Indy'de kör, gecikmeli NLMS 3·η_0'da ıraksadı, ReFIT ve Degenhart zararlı; en güçlü bileşen etiketsiz R5. Kullanıcının V9 mimari dokümanı (`docs/spike_v9_mimari.md`). Kullanıcı onayı (2026-11-20) |
 | 2026-11-12 | KV6, §12.8 (Aşama 1b `multiday`), §12.9 (omurga kolu S / M), yeni §12.21 (V8): hayvan başına oturum rolleri ÖN / Day-0 / AYAR / TEST / EK, rollerin ayrıklığı ve tarih sırası kodda zorunlu; ÖN oturumları Day-0 istatistikleriyle kodlanır; Loco'nun V8 Day-0'ı 2017-02-14; ikinci veri seti (Dryad xd2547dkt) ayarsız dış doğrulama, hız konumun parça içi merkezî farkı | KR-051: Day-0'da eğitilen donuk omurga Day-k'de A = −0,066; hipotez: omurga tek günün kanal profilini ezberliyor. Gerçek geçmiş günlerle (yalnız augmentation değil) test; sızıntısız nedensel bölme. Kullanıcı onayı (2026-11-11) |
 | 2026-11-10 | §12.16 BOCPD: tek boyutlu skor (kanal başına z²'nin ortalamasının logaritması) ve Day-0 rejimine dönüş (p_0); kaynak seçimi x / ar1 / cer_mon. Yeni §12.20: tonik / fazik iş bölümü — tonik arousal BOCPD (→ çapa gevşetme, λ_norm kapısı), fazik arousal plastik beyincik hatasının kopya tahminine oranı (→ η gazı, g). KV4 notu, §12.9 V7 koşulları ve ikincil (beyincik) aile, §12.11 | KR-050: teşhiste bugünkü BOCPD Day-0 ayrılmış dilimde her tavlamada %90–97 yanlış alarm verdi (dönüşsüz Day-0 rejimi + 96–192 kanalın bağımsız çarpımı); CR her kaynakta kalibre oldu. Beyincik sürprizi ‖e‖²/ε²_0 Indy'de ateşleme düşünce yeni günde azalıyordu; kopya oranı bunu düzeltti. Kullanıcı onayı (2026-11-10) |
 | 2026-11-09 | §12.1, KV3, KV4, KV6, §12.8, §12.9, §12.11; yeni §12.15–§12.19 (V7): sönümlü ReFIT niyet etiketi, BOCPD sensörü (arousal = P(rejim ≠ Day-0)), ölü kanal dedektörü, Degenhart hizalaması, kanal bozulması augmentation'ı; ayar oturumları test oturumlarından ayrı; istatistik birimi oturum, Holm tüm ailede, toparlanma Kaplan–Meier; v1 kodu `v1-final` tag'ine taşındı | KR-049: hakem raporu (sahte tekrar, ayar = test oturumu, D ≈ C, R5 elektrot kaybında üstün, literatür tabanları eksik) ve KR-046/048'deki 31 s tespit gecikmesi. Kullanıcı onayı (2026-11-09) |
@@ -463,6 +465,7 @@ Bu bölüm spesifikasyonun **kural ve denklem** özetidir; referans kod spesifik
 - Hedef: NeuroBench Primate Reaching oturum içi test R² ≥ 0,65–0,70. Referans: KR-033 GRU tavanı (20 ms'de Indy 0,736 / Loco 0,685).
 - **Araştırma sorusu (v2):** Beklenmedik sürprizle modüle edilen öğrenme hızı η(t), sürprizle açılan giriş plastisitesi η_in(t) (KR-044) ve hızlı/yavaş alt-popülasyon kapılaması, günler arası kaymada ve elektrot kaybında, aynı ortalama η'lı sabit kuraldan (v2-B) ve zamanlaması karıştırılmış η'dan (v2-C) daha iyi uyum sağlıyor mu?
 - **Araştırma sorusu (V7, KR-049):** Değişim noktası tespitiyle (BOCPD, §12.16) kapılanan girdi uyumu (yeniden ölçekleme, ölü kanal dedektörü, Degenhart hizalaması) ve öğrenme hızı, niyet etiketiyle (sönümlü ReFIT, §12.15), sürekli yeniden ölçeklemeden (R5), eşlenmiş sabit kontrollerden ve zamanlaması karıştırılmış kontrolden daha iyi uyum sağlıyor mu? "Duygu" adları bu bölümde tanımlanan istatistiksel niceliklerin etiketidir: arousal = P(şu anki rejim Day-0 değil); yorum tartışmaya aittir, iddia istatistiksel nicelik üzerinedir.
+- **Araştırma sorusu (V9, KR-054):** Donuk bir dünya modelinin (Beyincik-WM) gecikmesiz kanal artığıyla öğretilen, etiketsiz, kanal-yerel giriş plastisitesi (G0 / G1 / G2) ve kalibre edilmiş sensörle (CUSUM → HMM) kapılanan okuma uyumu ("belirsizlik kalibreli meta-plastisite"), günler arası kaymada ve elektrot kaybında sürekli yeniden ölçeklemeden (R5 / G0), eşlenmiş sabit regülatörlerden (P9) ve zamanlaması karıştırılmış regülatörlerden (C9) daha iyi uyum sağlıyor mu? Ana iddia etiketsizdir; 500 ms gecikmeli gerçek etiket üst sınır koşulu olarak ayrı raporlanır. Çıta R5'tir (V8 AYAR Day-k R² Indy 0,543 / Loco 0,261). Duygu sözcükleri §12.26'daki dört istatistiğin adıdır.
 
 ### 12.2 v2 değişmez kuralları (KV1–KV8)
 
@@ -471,8 +474,10 @@ Bu bölüm spesifikasyonun **kural ve denklem** özetidir; referans kod spesifik
 - Aşama 3'te (çevrimiçi akış) omurganın tüm parametreleri `requires_grad=False`'tur. W_rec, τ_mem,i, τ_syn,i, bias'lar ve GRU modlarının tüm kapı matrisleri **değişmez** (v1'deki τ regülatörü v2'de yoktur).
 - **İstisna — W_in (yalnızca `plif`):** `plasticity.enabled: true` ise W_in §12.13'teki duygu-kapılı yerel üç faktörlü kuralla değişebilir. Kural Day-0 değerine çapalıdır ve ‖W_in − W_in,0‖_F ≤ δ_max·‖W_in,0‖_F norm topuna izdüşürülür. Akış bitince W_in,0 geri yüklenir. `plasticity.enabled: false` → W_in tamamen donuk (V4 davranışı). Gerekçe: kayma girişte (elektrot / kanal ölçeği); okuma uyumu tek başına telafi edemiyor (KR-042). W_rec donuk: öğrenilen hareket dinamiği günler arası kararlı varsayılır.
 - Çevrimiçi değişebilen tek omurga durumu homeostatik eşiktir: `ϑ_i ← clip(ϑ_i + η_homeo·(r̄_i − ρ), ϑ_min, ϑ_max)`. Etiketsiz, nöron başına yerel ve nedenseldir (v1 KR-030 nedensel homeostatik normalizasyonunun karşılığı).
+- **V9 (KR-054):** W_in **matrisi tamamen donuktur** (§12.13 kuralı yalnız tarihsel W8 koşusunda). Çevrimiçi değişebilenler: G0 durumu (m_i, ln v_i, P_i); G1 (a, b) = W_in'in sütun (pre-sinaptik) kazancı / ofseti, 2C parametre (W_in·diag(a)·z̃ + W_in·b); G2'nin kapılı düşük rankı U·Vᵀ (k ≤ 4, U_0 = 0); ϑ homeostazı (H ablasyonunda nöronun kendi Day-0 oranı hedefiyle). Yeni donuk modül: Beyincik-WM (Day-0 train'de uydurulur, çevrimiçi yalnız filtre durumu ilerler; §12.23).
 
 **KV2 — Çevrimiçi öğrenme yereldir.** Aşama 3'te gradyan, BPTT ya da optimizer yoktur. Yalnızca açık formüllü kurallar çalışır: beyincik NLMS'i (§12.5), çapalı okuma NLMS'i ve akış içi çapa konsolidasyonu (§12.7, KR-047), homeostatik eşik (KV1), W_in üç faktörlü kuralı (§12.13: ön-sinaptik iz × nöronun surrogate türevi ψ × okuma ağırlıklarıyla yayınlanan gecikmeli hata; e-prop ailesi yaklaşık kural). Çevrimdışı aşamalarda gradyan serbesttir (K2, KR-033'te kaldırıldı).
+- **V9 (KR-054) — öngörücü kodlama yerelliği:** bir giriş parametresi güncellemesi yalnız kendi kanalının girdisini ve artığını, donuk bir modelden yayınlanan k ≤ 20 boyutlu tahmini (ĥ, ĥ⁻, gizil moment KL'sinin q boyutlu türevi) ve skaler regülatörleri kullanabilir. Okumada k' ≤ ~320 (+ bias) boyutlu kapalı form Kalman / RLS / parti en küçük kareleri izinlidir (otomatik türev ve optimizer yok). Çevrimdışı uydurmalar serbesttir (KR-033): Beyincik-WM, J / J_g Jakobyenleri (donuk modelden autograd), U_h alt-uzayı, sensör emisyonları.
 
 **KV3 — Öğrenme sinyalleri karışmaz.**
 | Sinyal | Tanım | Kimi eğitir |
@@ -482,6 +487,16 @@ Bu bölüm spesifikasyonun **kural ve denklem** özetidir; referans kod spesifik
 | **e_int** (niyet hatası, V7, §12.15) | y_int(t) − v̂(t); y_int sönümlü ReFIT etiketi (imleç ve hedef konumundan) | Çevrimiçi okuma başlıkları (`online.label_source: refit`'te e_v'nin yerine) |
 - Beyincik kaybı omurgaya gradyan vermez; e_cer W_in'e ulaşmaz. Duygu uzayı e_cer'i yalnızca **okur**, değiştirmez; W_in'e yalnızca η_in(t) üzerinden, adım boyu olarak etki eder.
 - Dinamik duygu (KR-047, §12.6): duygu uzayı e_cer'i (iç yol ve izleme yolu), girdi sapmasını (§12.14), okuma başlıklarının çıktılarını (uyuşmazlık) ve gecikmeli e_v'yi **okur**; hiçbirini eğitmez. Okumaya yalnızca η(t), α_anchor(t), c(t) ve g üzerinden, adım boyu / kazanç olarak etki eder.
+- **V9 sinyal tablosu (KR-054). Hiçbir sinyal hem girişi hem okumayı eğitmez; e_v asla W_in'e, G0, G1, G2'ye ulaşmaz. Okuma girişteki uyumu süreç gürültüsü olarak görür (c_φ‖Δφ‖², §12.25).**
+
+| Sinyal | Tanım | Eğittiği | Eğitemediği |
+|---|---|---|---|
+| e_v | y(t−d) − v0(t−d) − Δ̂(t)ᵀz(t−d) (gecikme telafili) | Yalnız okuma (Kalman durumu Δ ya da NLMS-dc W) | G0, G1, G2, W_in, WM |
+| e_int | ReFIT etiketinin v̂'ye dik bileşeni | Okuma (yalnız ablasyon ve simülatör) | Giriş |
+| e_wm | z̄′ − C·ĥ⁻ − d; sonsal kanal artığı ε_i | G1 (a, b); G2 güvenilirlik ölçüsü; sensör özellikleri | Okuma; WM'nin kendisi (donuk) |
+| Moment yeniliği | ȳ_i − m_i | G0 | — |
+| Sensör istatistikleri | L1–L3 (§12.24) | Hiçbir ağırlık; yalnız regülatörler okur | Tümü |
+| Oran sapması | r̄_j − r0_j | ϑ (H) | — |
 
 **KV4 — Regülatörler yalnızca okuma kapılama kazançlarını, η'yı, η_in'i, λ_norm'u, α_anchor'u ve konsolidasyon adımını üretir.**
 | Regülatör | Etkilediği yer | Aralık | Varsayılan |
@@ -494,8 +509,10 @@ Bu bölüm spesifikasyonun **kural ve denklem** özetidir; referans kod spesifik
 | c(t) | Akış içi çapanın konsolidasyon adımı: W_anc ← W_anc + λ_c·c·(W − W_anc) (§12.7, KR-047) | [0, 1] | 0 (çapa W_0) |
 - τ, ϑ, W_rec, beyincik adımı ve başka hiçbir hiperparametre regülatörden etkilenmez. β (karar sıcaklığı) regresyonda kullanılmaz.
 - V7'de (KR-049) regülatörleri süren arousal BOCPD'nin a(t) = 1 − P(rejim = Day-0) olasılığıdır (§12.16); aralıklar değişmez. Tonik / fazik iş bölümünde (§12.20, KR-050) α_anchor(t) ve λ_norm(t) tonik arousal'dan (BOCPD), η(t) ve g fazik arousal'dan (plastik beyincik) gelir; aralıklar yine değişmez, η_cer sabittir (regülatör üretmez). Ölü kanal dedektörü (§12.17) ve Degenhart hizalaması (§12.18) regülatör değil, etiketsiz girdi dönüşümüdür; hizalama yalnız a(t) ≥ a_on iken açılır.
+- **V9 (KR-054):** regülatör çıktıları yalnız şunlardır, hepsi sınırlı aralıkta: okuma süreç gürültüsü Q_t ∈ [q_calm, q_drift] (+ c_φ‖Δφ‖²), kovaryans tekmesi Q_jump·Ω ∈ [0, Q_jump] (okuma ve G0), kaynak başına gözlem gürültüsü R_s ∈ [R_min, R_max], OU çapa katsayısı a_t ∈ [1 − α_calm, 1], BF bağlaşımı g_t ∈ [0, g_0], G1 adımı η_a(t) ∈ [0, η_a,0], G2 kapısı h_G2 ∈ [0, 1]. Kaldırılan / yalnız ablasyon: η çarpanı η_0·(1 + 2a), g_fast / g_slow, λ_norm (G0'ın Q'suyla değişti), α_anchor(t), c(t). Tonik arousal (A_ton) riskli eylemleri Bayes eşikleriyle kapılar, fazik arousal (Ω) kendiliğinden kapanan öğrenme penceresi açar (§12.26).
 
 **KV5 — Regülatörsüz mod her zaman çalışır.** `regulators.enabled: false` → g_fast = g_slow = 1, η ve η_in sabit (v2-A'da 0, v2-B'de η̄ ve η_in = 0, v2-W'de η̄ ve η̄_in). Ablation için zorunludur ve testlidir.
+- **V9 (KR-054):** regülatörsüz modda A_ton = Ω = 0 sabit; G0 sabit q; G1 sabit η_a; okuma Kalman'ı sabit Q (q_calm), sabit R; OU çapa ve BF kapalı. P9 (eşlenmiş sabit regülatörler) ve C9 (oturum içinde karıştırılmış regülatör dizileri) bu moddan türer.
 
 **KV6 — Zaman ve sızıntı.**
 - Bir veri adımı = bir omurga adımı; Δt config'ten gelir (varsayılan 4 ms). v1'deki T iç adım yoktur.
@@ -507,6 +524,7 @@ Bu bölüm spesifikasyonun **kural ve denklem** özetidir; referans kod spesifik
 - Niyet etiketi (§12.15) imleç ve hedef konumunu kullanır: gerçek BCI'da ekranda bilinen görev durumudur. Hız etiketi (y) kullanmaz; hız büyüklüğü dekoderin kendi çıktısından gelir.
 - **Ayar oturumları test oturumlarından ayrıdır (KR-049).** `tune_primates`'teki oturumlar `primates`'te (test) bulunamaz; çakışma hata verir. Day-0 modeli ayar ve testte aynıdır (yalnızca Day-0 train'de eğitilir).
 - **Oturum rolleri (V8, KR-051, §12.21).** Her hayvanın oturumları ÖN / Day-0 / AYAR / TEST / EK rollerinden yalnız birine aittir; ÖN tarihleri Day-0'dan önce, diğerleri sonradır; bir hayvanın listesinde başka hayvanın oturumu bulunamaz. İhlal hata verir (`check_roles`). ÖN oturumları omurga eğitiminde **Day-0'ın** kodlayıcı ve hedef istatistikleriyle kodlanır (Day-k ile aynı); kendi istatistikleri kullanılmaz.
+- **V9 istisnaları (KR-056):** (1) ÖN günleri sensör kalibrasyonu (bir-günü-referans eşlemesi, §12.24), G0 önseli P0 (kanal istatistiğinin günler arası varyansı) ve okuma kayma alt-uzayı U_h ({W*_gün − W0}, §12.25) için kullanılabilir (tarih < Day-0, test sızıntısı yok). (2) Beyincik-WM'nin dışsal girdisi olarak hedef konumu / başlangıcı izinlidir; **imleç konumu açık döngüde izinli değildir** (imleç = el, sızıntı). (3) Gecikme telafili güncelleme (güncel ağırlık × depolanmış regresör) prequential sırayı bozmaz: v̂(t) güncellemeden önce skorlanır. (4) Sentetik kayma enjeksiyonu (§12.27) yalnız Day-0 val ve ÖN dilimlerinde yapılır; AYAR / TEST / EK oturumlarına enjeksiyon yoktur (`check_v9_sources`). Tüm V9 referansları (WM, G0 önselleri, ε̄0 / ĉ0, sensör L0, J, U_h) yalnız ÖN + Day-0'dan; AYAR oturumları yalnız a*_m'nin G_m / C_m tahmini ve hiperparametre seçimi içindir.
 
 **KV7 — Ateşleme rejimi (k-WTA yerine homeostaz).**
 - v2 omurgasında k-WTA yoktur. Hedef ortalama oran ρ = 0,05 (config `target_rate`).
@@ -514,11 +532,13 @@ Bu bölüm spesifikasyonun **kural ve denklem** özetidir; referans kod spesifik
 - Çevrimiçi homeostaz hedefi `controls.homeo_target`: `fixed` (ρ) ya da `day0` (nöronun Day-0 akışında ölçülen kendi oranı; KR-044 kontrolü).
 - Ortalama ateşleme oranı her koşuda **alt-popülasyon başına** (hızlı / yavaş) loglanır. Değerlendirmede [f_min, f_max] dışı oran hata olarak raporlanır.
 - `tau_gru` modu (sürekli aktivasyon, üst sınır kontrolü) bu kuraldan muaftır.
+- **V9:** aynen sürer. H (Day-0 kendi oranı hedefli post-sinaptik homeostat) yalnız ablasyondur; bant dışılık her koşulda raporlanır.
 
 **KV8 — Tekrarlanabilirlik.** K8 aynen geçerlidir: hiperparametreler YAML'dan, ≥5 seed, ortalama ± std, config + seed + git hash + metrik. Ek olarak:
 - Ön-eğitim, Day-0 ve W_0 checkpoint'lerinin yolu ve hash'i koşu kaydına yazılır.
 - Spesifikasyon kodundaki sabitler config'e taşınır: Anscombe sabiti 3/8, kırpma ölçeği 3, τ_syn aralığı 4–100 ms, surrogate ölçeği 10, EMA katsayıları, ϑ sınırları 0,3–2,5.
 - Test bölmesinde hiperparametre/regülatör ayarı yapılmaz.
+- **V9 ön kaydı (KR-054):** sensör parametreleri (B, κ politikası, h_loc, p0, τ, a*_m, kalış önselleri, özellik listesi), WM checkpoint hash'i, enjeksiyon seed'leri ve F5'te seçilen tüm ayarlar `configs/v2_v9_prereg.yaml`'a dondurulur, hash'i KR'ye yazılır; TEST (F6) yalnız bu dosyayla tek sefer koşar. Her giriş kuralı için Day-0 maliyeti raporlanır. İstatistik birimi oturumdur.
 
 ### 12.3 Kodlayıcı v2 (`SpikeEncoderV2`)
 ```
@@ -720,6 +740,7 @@ Bir akış adımı:
 7. `x̂_smooth(t+1) = cerebellum(r̄, v̂)`
 
 ### 12.13 Duygu-kapılı W_in plastisitesi (KR-044, yalnızca `plif`)
+> **V9 (KR-054):** tarihsel. W_in matrisi V9'da tamamen donuk; bu kural yalnız tek koşuluk W8 karşılaştırmasında (`online_v5.py`) koşar. Yerini G1 (§12.22) aldı.
 Her akış adımında, okuma güncellemesiyle aynı gecikmeli hatayla (§12.8, d adım):
 ```
 ψ_i(t)   = 1 / (1 + k·|V_i(t) − ϑ_i|)²                     # eğitimdeki surrogate türevi (k = surrogate_scale)   [N]
@@ -737,6 +758,7 @@ W_in    ← W_in,0 + Π_δ(W_in − W_in,0)                       # ‖·‖_F �
 - **Durum (KR-045):** karar kapısı 2'de okuma uyumunu (v2-B) geçmedi; η_in arttıkça zarar veriyor. Kod ve testler duruyor, varsayılan kapalı (`plasticity.eta_in_grid: []`).
 
 ### 12.14 Duygu-kapılı etiketsiz kanal yeniden ölçeklemesi (KR-045)
+> **V9 (KR-054):** R5 / R60 / R120 V9'da sabit τ'lu taban koşullarıdır (`EWMARenorm`, z ya da x alanında); her zaman açık giriş normalizasyonunun yerini G0 (§12.22) aldı.
 Koşul başına, her adımda (skorlanan adımlarda güncellenir; burn-in'de durum Day-0 değerinde kalır):
 ```
 m(t) ← m(t−1) + λ_norm(t)·(x(t) − m(t−1))                          # kanal ortalaması                 [C]
@@ -764,6 +786,7 @@ m, v ← m, v + λ_ret·(1 − h)·((m_0, v_0) − (m, v))          # sakinken D
 - Ölü kanalda (elektrot kaybı) v → 0 olur ve x' kanalın Day-0 ortalamasına iner (sonlu; test edildi).
 
 ### 12.15 Sönümlü ReFIT niyet etiketi (V7, KR-049)
+> **V9 (KR-054):** açık döngü başlık sonuçlarında ReFIT yoktur; ablasyonda yalnız v̂'ye dik (yön) bileşeni kendi R_ReFIT'iyle kullanılır (§12.25). Asıl yeri kapalı döngü simülatörüdür (§12.28).
 Gecikmeli hız etiketinin (KR-041) iki sorunu var: gecikmeli LMS'in kararlı adım sınırı gecikmeyle küçülür (η ≈ 3·η_0'da ıraksama), ve gerçek bir BCI'da el hızı etiketi yoktur. ReFIT (Gilja vd. 2012) ve retrospektif hedef çıkarımı (Jarosiewicz vd. 2015) bunun yerine kullanıcının niyetini etiket sayar: imleç hedefe gitmek istiyordu. Her akış adımında:
 ```
 p(t), g(t)   = imleç ve hedef konumu (mm; .mat'taki cursor_pos, target_pos, aynı 4 ms ızgarası)   [2]
@@ -783,6 +806,7 @@ e_int(t)     = m_int(t)·(y_int(t) − v̂(t))
 - Parametreler `refit.*` (r_d, r_on, t_rt, ε) YAML'dan, yalnız ayar oturumlarında.
 
 ### 12.16 BOCPD değişim noktası sensörü (V7, KR-049; tek boyutlu skor ve Day-0'a dönüş KR-050)
+> **V9 (KR-054):** sensörün yerini CUSUM → HMM aldı (§12.24). S-BOC(ar1) ve S-BOC(wm_z) (aynı BOCPD, WM işaretli skoru kaynağıyla) karşılaştırma tabanı olarak durur.
 Kalıcı sürpriz sensörünün (§12.14) EMA'ları kanıtı biriktirmek yerine unutuyor; eşik δ_0 keyfî bir tolerans zarfı (Indy 0131'de 31 s gecikme). Yerine Bayesçi çevrimiçi değişim noktası tespiti (Adams & MacKay 2007), bir kaynak sinyalinin blok ortalamalarından türeyen **tek boyutlu skor** üzerinde:
 ```
 v(t)    kaynak [C]:  x       → x_norm(t)
@@ -812,6 +836,7 @@ n(t)    = Σ_{r < r_new} π_r                                           # son r_
 - Parametreler `bocpd.*` YAML'dan.
 
 ### 12.17 Ölü kanal dedektörü (V7, KR-049)
+> **V9 (KR-054):** dedektör sürer; ölü kanal G2'de sabit m0 yerine WM tahminiyle doldurulur (w = 1) ve sensör L1'in bir özelliğidir.
 Day-0 train'de kanalın 4 ms'lik kutuda spike olasılığı p_c. Kanalın son spike'ından beri geçen kutu sayısı z_c(t):
 ```
 ölü_c(t) = [ z_c(t)·(−ln(1 − p_c)) ≥ −ln α_dead ]                 # Poisson: z_c kutu sessizliğin olasılığı < α_dead
@@ -823,6 +848,7 @@ x'_c(t)  = m_0,c        ölü_c(t)                                  # nötr: Day
 - Ölü kanalın yeniden ölçekleme istatistikleri (m, v) güncellenmez; Degenhart hizalamasında kararsız sayılır ve yeniden kurulur.
 
 ### 12.18 Degenhart hizalaması (V7, KR-049)
+> **V9 (KR-054):** çıkarıldı (G7 < A; geri yansıtma tam boyutlu dekoderde başarısız). Yerini dar kapsamlı G2 aldı (§12.22).
 Degenhart vd. (2020) kararlı gizil uzay hizalaması, kanal uzayına döndürülmüş biçimde (omurga x_norm görür):
 ```
 Day-0:  FA(x_kutu; q) → Λ_0 [C, q], μ_0 [C], Ψ_0 [C]             # Day-0 train, fa_bin_ms'lik kutu ortalamaları
@@ -849,6 +875,7 @@ olasılık p_gain:  x_c(t) ← clip·tanh((x_c(t)·(1 + σ_g·ξ_c) + σ_b·ζ_c
 - Rastgelelik eğitim seed'inden; val seçimi ve akış bozulmasız veriyle. Parametreler `augment.*` YAML'dan; `augment.enabled: false` V6 davranışıdır.
 
 ### 12.20 Tonik / fazik iş bölümü (V7, KR-050)
+> **V9 (KR-054):** normatif biçimi §12.26: tonik A_ton = HMM'nin P(kaymış rejim)'i riskli eylemleri Bayes eşikleriyle kapılar; fazik Ω = değişim noktası olasılığı kovaryans tekmesi verir. η gazı ve g kalkar.
 İki "değişim" sinyali farklı soruları cevaplar ve farklı düğmeleri yönetir:
 ```
 Tonik   a_ton(t) = a_BOCPD(t)                                  # §12.16: "Day-0 rejiminde değiliz" (kalıcı)
@@ -892,3 +919,171 @@ Amaç: omurganın tek günün kanal profilini ezberlemesini, **gerçek geçmiş 
 - Hız konumun **parça içi** merkezî farkıdır (deneme sınırını aşmaz; uçlarda tek yönlü fark), isteğe bağlı nedensel olmayan yumuşatma yalnız etiket üretiminde (`dryad.vel_smooth_ms`). NeuroBench de hızı konumun gradyanından alır.
 - Hiperparametreler Indy / Loco AYAR oturumlarında seçilir; Dryad'da hiçbir ayar yapılmaz (dış doğrulama). Han ve Lando (büyük olasılıkla S1) ayrı satırda raporlanır, ana iddiaya katılmaz.
 - Dosya yapısı (alanlar, kutu genişliği) `scripts/audit_sessions.py` denetiminden sonra kesinleşir; kutu 4 ms değilse Dryad kendi `time.dt_ms`'iyle koşar (zaman sabitleri ms cinsinden olduğu için aynı kalır).
+
+### 12.22 Giriş katmanı V9: G0 / G1 / G2 / H (KR-054)
+Kayma nerede ve hangi boyutta ortaya çıkıyorsa öğrenme orada ve o boyutta yapılır: kanal kaymasını kanalın kendi istatistiği ve donuk Beyincik-WM'nin (§12.23) o kanal için öngördüğü değer öğretir. Dönüşüm kırpmadan **önce**, z alanında uygulanır (yerleşim ablasyonu: kırpma sonrası x alanı). Kod: `src/v2/input_v9.py`; parametreler `v9.g0 / g1 / g2 / h / ewma / coral`.
+```
+Kodlayıcı (değişmez, §12.3):  z(t) = (√(n(t) + 3/8) − μ_ch)/σ_ch                         [C]   (Prepared.z, kırpma öncesi)
+Zincir:  z → G0 → z̃ = ã⊙z + b̃ → G1 → z′ = a⊙z̃ + b → G2 (doldurma) → x′ = 3·tanh(z′/3) → omurga
+```
+**G0 — Day-0 / ÖN önselli Kalman moment izleme (R5'in yerine, her zaman açık).** Her blokta (B adım, `g0.block_ms`), kanal i:
+```
+ȳ_i = blok_ort(z_i);   s_i = blok_ort((z_i − m_i)²)
+P_i ← P_i + q_i + Q_jump·Ω(t)                         # Ω: fazik arousal (§12.26); regülatörsüz modda 0
+K_i = P_i/(P_i + r_i),   r_i = v_i·F_i/B             # F_i: özilinti şişme çarpanı (Day-0 train)
+m_i ← m_i + K_i·(ȳ_i − m_i);   P_i ← (1 − K_i)·P_i
+ℓ_i = ln v_i için aynı skaler filtre: gözlem ln s_i, gözlem gürültüsü (κ_i − 1)·F_i/B   (κ_i: basıklık)
+ã_i = exp(½·(ln v0_i − ℓ_i));   b̃_i = m0_i − ã_i·m_i;   z̃_i = ã_i·z_i + b̃_i
+Başlangıç (her akışta): m_i = m0_i, ℓ_i = ln v0_i, P_i = P0_i;  P0_i = kanal istatistiğinin ÖN günleri arası varyansı
+q_i: Day-0'ın oturum içi kayma hızı; kararlı hal τ∞ ≈ B·Δt·√(r_i/q_i), q_i alt sınırı τ∞ ≤ τ_max (`g0.tau_max_s`, 60–120 s)
+```
+- Kararlılık: K_i ∈ (0, 1) her zaman; aşma yok. Erken davranış sözde-sayım önseli: m ≈ (N0·m0 + n·ȳ)/(N0 + n), N0 = r/P0.
+
+**G1 — WM öğretmenli kanal kazancı ve ofseti (yeni giriş plastisitesi).** WM adımında (`v9.wm.step_ms`), G1 çıktısının blok ortalaması z̄′ üzerinde (§12.23 filtresi):
+```
+ĥ⁻ = A·ĥ;   e = z̄′ − C·ĥ⁻ − d;   ĥ = ĥ⁻ + K_f·e;   ε_i = z̄′_i − (c_iᵀ·ĥ + d_i)      # ε = R·S⁻¹·e ⇒ (S⁻¹e)_i = ε_i/r_i
+Amaç (ham verinin olabilirliği):  ℓ = ½·eᵀS⁻¹e − Σ_i ln a_i + β·KL(N(μ̂_h, Σ̂_h) ‖ N(μ0_h, Σ0_h))
+b_i    ← b_i    − η_b·[(ε_i − ε̄0_i)/r_i + β·g^KL_i]
+ln a_i ← ln a_i − η_a(t)·[ε_i·(z′_i − b_i)/ĉ0_i − 1 + β·g^KL_i·(z′_i − b_i)]
+   g^KL = K_fᵀ·∂KL/∂ĥ (q boyutlu yayın; yarı-gradyan, ĥ⁻ sabit);  μ̂_h, Σ̂_h: ĥ'nin EMA momentleri (`g1.kl_tau_s`)
+   ε̄0_i = E_Day0[ε_i],  ĉ0_i = E_Day0[ε_i·z′_i]  (Day-0 val'de ölçülür ⇒ Day-0'da beklenen adım tam sıfır)
+Çapa:     (ln a_i, b_i) ← (1 − α_in)·(ln a_i, b_i),   α_in = Δt_wm/τ_anc  (τ_anc 10–30 dk; sıfır = G0 çözümü)
+Sınırlar: |ln a_i| ≤ ln 3,  |b_i| ≤ b_max
+Pişmanlık: gölge filtre aynı WM'yi özdeşlik dönüşümlü girdiyle (z̃) çalıştırır; EMA(NLL_adapte − NLL_özdeşlik) > 0
+           `g1.reset_s` boyunca sürerse (a, b) → G0 çözümüne (ln a = b = 0) sıfırlanır; valens V < 0 sürerse de (§12.26)
+G1-P (Poisson varyantı):  λ̂_i = g_i·exp(c^P_iᵀĥ⁻ + d^P_i)·Δt_wm;   ln g_i ← ln g_i + η_g·(n_i − λ̂_i)/max(λ̂_i, λ_min)
+```
+- Kanal-yerel kredi: kanal i'nin artığı yalnız a_i, b_i'yi günceller; ψ öğrenme yolunda yoktur. e_v G1'e ulaşmaz (KV3).
+- η_a(t) = η_a,0·h_G1(A_ton) (G1g, kapılı) ya da η_a,0 (G1, her zaman açık). Kararlılık: η_a < 1 (deterministik), gürültü tabanı Var(ln a) ≈ η_a·(κ − 1)·F/4 bağlayıcıdır.
+- Ablasyon bayrakları: `logdet`, `kl`, `reset`, `anchor` (G1−logdet, G1−KL, G1−reset, G1−anc).
+
+**G2 — güvenilmez kanal ve kimlik değişimi.**
+```
+u_i = EMA(ε_i²)/ĉ0_i        (`g2.tau_s`)
+i sensörün FDR listesinde (§12.24) ∧ u_i ≥ u_on  ⇒  r_i ← ρ_inf·r_i (Kalman "eksik veri"),  z′_i ← (1 − w)·z′_i + w·(c_iᵀĥ⁻ + d_i)
+ölü kanal (§12.17): w = 1
+G2+LR (yalnız h_G2(A_ton) > 0 iken):  z′ = a⊙z̃ + b + U·(Vᵀz̃),  U, V ∈ R^{C×k}, k ≤ 4, U_0 = 0;  U kanal artığıyla
+       yerel kuralla (`g2.eta_lr`) güncellenir, V Day-0 FA yükleriyle sabit; çapalı ve norm sınırlı
+```
+**H — post-sinaptik homeostat (yalnız tanı ablasyonu).** ϑ_j ← clip(ϑ_j + η_h·(r̄_j − r0_j), ϑ_min, ϑ_max), r0_j nöronun kendi Day-0 oranı, τ_h 1–5 dk.
+
+**Tabanlar:** R5 / R60 / R120 = sabit τ'lu kanal EWMA'sı (§12.14 formülü, z ya da x alanında); G0+CORAL(s) = dakikalık (`coral.window_s`) blok toplamı kovaryansıyla büzülmeli CORAL, hedef Day-0 kovaryansı, s ∈ {1; 0,9; 0,7; 0,5}, özdeğer tabanı, tam boyutlu (geri yansıtma yok).
+
+**Çöküş önlemleri:** a → 0 (log-det, sınırlar), gizilin ortalamaya çökmesi ve gizilin kazancı yutması (gizil KL, G0'ın moment eşlemesi, sensörde gizil Mahalanobis), davranış değişimini kayma sanma (G0'ın yavaş τ tabanı; F2 davranış sızıntısı senaryosu), uzun ufukta birikim (çapa, pişmanlık sıfırlaması, sensörün Day-0'a dönüşünde sıfırlama), sessiz performans çöküşü (kodlanmış hız ortalaması / kovaryansı Day-0'dan saparsa kapan tetiklenir).
+
+### 12.23 Beyincik-WM: donuk gizil dünya modeli (V9, KR-054)
+Açık döngüde v̂ efference copy'si yeni bilgi taşımaz (KR-050) ve 4 ms ufukta "son değeri tekrarla" neredeyse en iyidir. Beyincik-WM 48–200 ms ufukta gizil geleceği tahmin eder ve çevrimiçi **donuktur** (η_cer yok). Kod: `src/v2/wm.py`; parametreler `v9.wm`.
+```
+Uydurma (Day-0 train, z'nin Δt_wm = 16–20 ms blok ortalamaları ȳ_k [C]):
+  ĥ_{k+1} = A·ĥ_k + B_u·u_k + w,  w ~ N(0, Q);   ȳ_k = C·ĥ_k + d + v,  v ~ N(0, R = diag(r_i));   q ≈ 8–20
+  alt-uzay tanılama (SSID) başlangıcı + EM (Kalman yumuşatıcı);  DARE → kararlı K_f, S;  Day-0 gizil momentleri μ0_h, Σ0_h
+  u_k (isteğe bağlı, `wm.input: target`): hedef konumu ve hedef başlangıç darbesi; imleç YOK (KV6, KR-056)
+  Poisson okuması: kanal başına exp-GLM λ̂_i = exp(c^P_iᵀĥ⁻ + d^P_i) (blok sayımları üzerinde, L2'li Newton)
+Çevrimiçi filtre: ĥ⁻ = A·ĥ (+B_u u);  e = ȳ′ − C·ĥ⁻ − d;  ĥ = ĥ⁻ + K_f·e;  NLL = ½(eᵀS⁻¹e + ln det 2πS)
+```
+- **Dört rol:** öğretmen (ε_i/r_i → G1), sensör kaynağı (Z_c, χ², gizil Mahalanobis, co-smoothing kimlik artığı, ΔNLL → §12.24), doldurma (c_iᵀĥ⁻ + d_i → G2), kapalı döngüde ileri model (§12.28). Tahmin edilebilir bileşen M1 dekodlamasında sinyalin kendisidir; çıkarım **asla** dekoder girdisine uygulanmaz.
+- **K1 kabul kapısı (Day-0 val, hayvan başına, ön kayıtlı):** SS_100 > 0 (gizil uzayda sönümlü persistence'a karşı 100 ms ileri tahmin beceri skoru), fp-bps > 0 (ileri tahmin Poisson bits/spike, ortalama oran sıfırına göre), co-bps > 0 (maskeli kanalların diğerlerinden çıkarılan gizille tahmini). Tabanlar: ortalama oran, persistence, sönümlü persistence / kanal AR, boyut başına gizil AR(1). q ve Δt_wm taraması yalnız Day-0 train / val'de.
+- **Geri dönüş FB1:** K1 kalırsa statik FA co-smoothing öğretmeni (A = 0; `align.fa_fit`) ya da G1 yok.
+- Hedef başlangıçlarında görev kaynaklı "sürpriz" beklenir; sensör istatistikleri uzun pencereyle hesaplanır.
+
+### 12.24 Sensör V9: işaretli kanal CUSUM'ları → yapışkan HMM → eylem başına Bayes kapıları (KR-054)
+Enerji skoru (BOCPD-ar1) kalıcı kaymayı (1−ρ)δ'ya bastırır, kareyle ikinci mertebeye indirir, kanal ortalamasıyla işareti ve kimliği siler. V9 sensörü ham blok sayımlarında işaretli kanıt biriktirir. Kod: `src/v2/sensor_v9.py`; parametreler `v9.sensor`.
+```
+L0  referans (dağıtımda Day-0 train'in ilk %80'i; kalibrasyonda her ÖN / Day-0 günü sırayla):
+    m_c, σ_c, ρ_c (blok gecikme-1 özilintisi), σ_LR,c = σ_c·√((1+ρ_c)/(1−ρ_c)), φ_c = Var(B·x_c)/E(B·x_c),
+    κ_c = max(d_min/2, q90(|Δ_gün içi,c|)/σ_LR,c)
+L1  kanal c, blok k (B = `sensor.block_ms`, 200 ms), HAM sayım ortalaması:
+    u = (x − m_c)/σ_LR,c;   S⁺ = max(0, S⁺ + u − κ_c),  S⁻ = max(0, S⁻ − u − κ_c)
+    P^± = max(0, P^± + [X·ln θ^± − B·λ_c·(θ^± − 1)]/φ_c),  θ⁺ = 1,5, θ⁻ = 1/1,5      (quasi-Poisson oran-oranı)
+    V^± = max(0, V^± − ½ ln γ^± + ½(1 − 1/γ^±)·v),  γ⁺ = 2, γ⁻ = ½                    (kazanç; v = u²)
+    Z_c = Σ_W(n_c − λ̂_c)/√(Σ_W λ̂_c)  (WM Poisson okumasına göre);  R^±: co-smoothing artığında iki yönlü CUSUM;  ölü_c
+    oturum başı: tüm CUSUM'lar h_loc/2 (FIR)
+L2  G_k = Σ_c w_c·log(1 − p0 + p0·exp(L_ck)) (yoğun, p0 Indy 0,25 / Loco 0,2);  M_k = max_c L_ck (seyrek);
+    MD-FDR kanal listesi (sıralı BH, `sensor.fdr_q`) → G2;  b̂_k = J·Δ̂m_k + J_g·Δ̂log g_k (J, J_g Day-0'da donuk
+    modelden autograd);  D_k = (ΣS⁺ − ΣS⁻)/(ΣS⁺ + ΣS⁻ + ε);  ΔNLL_k (WM: adapte − özdeşlik);  gizil Mahalanobis;
+    çıktı izleyicisi z_bias (kodlanmış hız ortalamasının Day-0'dan sapması)
+L3  yapışkan 4 durumlu HMM, karar 1 s, durumlar {0 Day-0 benzeri, 1 kaymış, 2a / 2b geçici}:
+    o_j = [ΔG_j, log(1 + ‖b̂_j‖), z_bias,j, gizil kayma, baş uyuşmazlığı, n_ölü]  (özellik listesi `sensor.features`)
+    α_j(s) ∝ L_s(o_j)^τ · Σ_s' α_{j−1}(s')·A_s's,   L_s = (1 − ε)·N(o; μ_s, Σ) + ε·g_aykırı    (ortak Σ ⇒ monoton olabilirlik oranı)
+    π_init = [1 − p_new, p_new, 0, 0];  A_ton = α(1) + α(2b);  Ω_j = P(son k adımda 0/2a → 1 geçişi);  π0_j = α(0);
+    π̃0: sabit gecikmeli düzleştirilmiş P(durum 0)
+KAPI (eylem m):  h_m = clamp((A_ton − a*_m)/w_m, 0, 1),  a*_m = C_m/(G_m + C_m)
+    G_m: kayma varken eylemin kazancı; C_m: Day-0 benzeri oturumda bedeli (AYAR'da ölçülür)
+```
+- Emisyonlar (μ_s, ortak Σ) kalibrasyon kümelerinden uydurulur; 2a/2b geçici durumları geçiciden önceki rejimi bellekte tutar. Yapışkanlık öz-geçiş kütlesiyle (`sensor.hmm.stay`).
+- **Kalibrasyon protokolü (test oturumlarına dokunulmaz):** gün içi negatifler (ÖN + Day-0'daki her gün: referans ilk %80, akış son %20; yanlış alarm ve κ_c), günler arası pozitifler (her sıralı (referans r, gün d ≠ r) çifti; gün aralığına göre gecikme), karar ilgisi (AYAR'da kayan pencere Δ(t) = R²_R5(t) − R²_A(t) ile Spearman ve AUROC), enjeksiyon (§12.27).
+- **K3 ölçütleri:** 10 dakikalık Day-0 benzeri oturumda ≥ 1 yanlış alarm olasılığı ≤ %5–10 (blok bootstrap; alarmda geçen zaman oranı da raporlanır); gün aralığı ≥ 1 için medyan gecikme ≤ 5 s, 90. yüzdelik ≤ 15 s; AUROC enerji skorununkinden belirgin yüksek; τ < 0,2 gerekiyorsa emisyon modeli gözden geçirilir.
+- **Geri dönüş FB3:** K3 kalırsa kapısız: G0 hep açık, sensör yalnız izler, BF yok.
+- Taban sensörler: S-BOC(ar1) (§12.16), S-BOC(wm_z) (aynı BOCPD, kaynak = WM işaretli skorları).
+
+### 12.25 Okuma V9: gecikme telafili NLMS, alt-uzay Kalman, BF konsolidasyon, baskınlık (KR-054)
+Kod: `src/v2/readout_v9.py`, `src/v2/regulators_v9.py`; parametreler `v9.readout / cons / dom / valence`.
+
+**NLMS-dc (birinci adım).** Bayat tahmin yerine güncel ağırlık × depolanmış iz:
+```
+e_c(t) = y(t−d) − (1/K)Σ_k W^(k)(t)·r̃^(k)(t−d) − b       # başlıklar ileri geçişteki gibi birleşir
+W ← W − α·(W − W_anc) + η·e_c·r̃(t−d)ᵀ/(‖r̃(t−d)‖² + ε)  ⇒  gecikmiş akışta sıradan NLMS: 0 < η < 2 kararlı
+```
+**Alt-uzay Kalman (ikinci adım, `readout.mode: kf`).**
+```
+Durum θ = vec(Δ) ∈ R^{k'×2}, k' = 5k;  v̂(t) = v0(t) + Δᵀ·ζ(t);  v0 = (1/K)Σ_h W_h0·r_h + b;  ζ = [U_hᵀ(r_h − r̄_h0)]_h;  P = P_z ⊗ I_2
+U_h: Day-0 iz PC'leri ∪ ÖN günlerinde ridge ile uydurulan {W*_gün − W0} açıklığı (ortonormal), k ∈ {16, 32, 64, 128}
+Halka tampon D = `readout.delay_ms`/Δt (125): ζ(t), v0(t), kaynak kimliği
+Zaman güncellemesi: a_t = 1 − π̃0(t)·α_calm (OU çapası yalnız Day-0 rejiminin POZİTİF kanıtıyla)
+                    Q_t = [(1 − A_ton)·q_calm + A_ton·q_drift + c_φ‖Δφ_t‖²]·I    (Δφ: giriş uyumunun hareketi)
+                    Δ̂ ← a_t·Δ̂ (ya da BF'de Δ_s'ye doğru);  P_z ← a_t²·P_z + Q_t + Q_jump·Ω(t)
+Etiket y_s(t−d):    e = y_s(t−d) − v0(t−d) − Δ̂(t)ᵀζ(t−d)                    (gecikme telafili yenilik)
+                    ReFIT-dik: yalnız v̂(t−d)'ye dik bileşen, kendi R_ReFIT'i
+                    S0 = ζᵀP_zζ + R_s;  w = (1 + ‖e‖²/(2·S0·c²))^(−1/2)        (WoLF IMQ)
+                    R̃ = (R_s + D·ζᵀQ_tζ)/w²;  S = ζᵀP_zζ + R̃;  K = P_zζ/S;  Δ̂ ← Δ̂ + K·eᵀ;  P_z ← (I − Kζᵀ)P_z(I − Kζᵀ)ᵀ + K·R̃·Kᵀ (Joseph)
+Öz-denetim: NIS ← EMA(‖e‖²/(2S)); NIS ≫ 1 ve yenilik yanlı ya da sensör onaylıyorsa q ↑, aksi halde R_s ↑ (sınırlı)
+```
+- **SB (SmoothBatch):** parti (60–100 s) kapalı form en küçük kareler (alt-uzay ζ üzerinde), yarı ömür 90–210 s; gecikmeli LMS sınırına girmez.
+- **Etiket politikası:** etiketsiz (ana iddia; okuma W0'da kalır), 500 ms gecikmeli gerçek hız (üst sınır, R_true), ReFIT-dik (yalnız ablasyon, R_ReFIT).
+- **BF konsolidasyon (Benna–Fusi tipi hızlı–yavaş bağlaşım; K3 geçildikten sonra devreye girer):**
+```
+Δ_f ← Δ_f − g_t·(Δ_f − Δ_s);   Δ_s ← Δ_s + (g_t/C)·(Δ_f − Δ_s),  C ≫ 1
+Δ_s ← Δ_s − ε0·1[π̃0 ≥ 0,9 boyunca T_ret]·Δ_s           # W0'a dönüş YALNIZ Day-0'ın pozitif kanıtıyla
+g_t = g0·tag_t·success_t;  tag_t = clamp(EMA_τtag(‖ΔΔ_f‖)/ref, 0, 1);  success_t = 1[V ≥ 0 ∧ Dom > 0 ∧ NIS ≤ nis_band]
+Yeniden referans: konsolidasyondan sonra sensör L0 istatistikleri konsolide güne taşınır
+```
+- **Baskınlık (kontrol edilebilirlik):** okuma Dom = 1 − EMA(e_adapt²)/EMA(e_frozen²) (aynı akışta gecikmeli etiketli gölge donuk okuma); giriş Dom_in = 1 − NLL_adapte/NLL_özdeşlik. Dom ≤ 0 ⇒ okuma öğrenmesi dondurulur (Q → q_calm, R ↑), G1 sıfırlanır, konsolidasyon engellenir.
+- **K4:** NLMS-dc 3·η_0 üstünde kararlı (30–100·η_0'a kadar ıraksama yok), en iyi η'da Day-k ≥ bayat NLMS'in en iyisi; KF − NLMS-dc ≥ −ε_eq, k arttıkça fark kapanmalı. Geri dönüş: NLMS-dc ile devam.
+
+### 12.26 Duygu sözcüklerinin kesin tanımları (V9, KR-054)
+| Sinyal | Tanım | Yönettiği | Yönetmediği |
+|---|---|---|---|
+| Tonik arousal A_ton | P(s_t ∈ {1, 2b} \| o_1:t), HMM ileri filtresi | Riskli eylem kapıları h_m (OU çapa gevşetme, η_a(t), h_G2, konsolidasyon uygunluğu); Q_t karışımı | Doğrudan η çarpanı |
+| Fazik arousal Ω | P(son k karar adımında 0 / 2a → 1 geçişi); oturum başında giriş yeniliğiyle ölçeklenmiş Ω_0 | Kovaryans tekmesi P ← P + Q_jump·Ω (G0 ve okuma) | Kalıcı kararlar (çapa, konsolidasyon) |
+| Valens V | [EMA_yavaş(ℓ) − EMA_hızlı(ℓ)]/ℓ_0, ℓ = WM yenilik NLL'i / spike (etiketsiz) | BF başarı koşulu; G1 pişmanlık sıfırlaması | η |
+| Baskınlık Dom | §12.25 | Dom ≤ 0 ⇒ okuma dondurulur, G1 sıfırlanır, konsolidasyon engellenir | Kazanç artışı |
+| Güven (a) etiket | 1/R̂_s, R̂ = E[eeᵀ] − ζᵀPζ (yenilik eşleme), kaynak başına | Kalman kazancı | Sensör |
+| Güven (b) kesinlik | −log det P | Konsolidasyon durumu (tek başına tetikleyici olamaz) | — |
+| Güven (c) başarı | NIS tabanlı öngörülen dekod kalitesi | Konsolidasyon tetikleyicisi + rapor | η |
+- Kalman cebirinde arousal (Q) ve etiket güvensizliği (R) aynı öğrenme hızına zıt yönde etki eder (K∞ ≈ √(Q/R)); tek ölçekte parametrelenir. Nöromodülatör eşlemesi metafordur; iddia istatistik üzerinedir.
+
+### 12.27 V9 değerlendirme: fazlar, kapılar, ablasyonlar, enjeksiyon (KR-054, KR-055)
+**Fazlar ve kapılar** (ayrıntı `docs/PhasesV2.md` Faz V9): F0 teşhis (K0) → F1 WM (K1) → F2 enjeksiyon (K2) → F3 sensör (K3) → F4 okuma (K4) → F5 entegrasyon, genişletilmiş AYAR, ön kayıt (K5) → F6 TEST tek sefer → F7 simülatör (K6). Kapı betikleri `gates/K*.json` yazar; kalan kapıda geri dönüş (`v9.fallback`): K1 → FB1, K2 → G0'da dur, K3 → kapısız, K4 → NLMS-dc.
+
+**Ablasyon kodları** (V7 kodlarıyla karışmasın diye "9" ekiyle): A (donuk), R5 / R60 / R120, G0, G0+Ω, G0+CORAL(s), G1, G1g, G1−logdet, G1−KL, G1−reset, G1−anc, G1-P, G2, G2+LR, H, yerleşim (kırpma öncesi / sonrası), S-BOC(ar1), S-BOC(wm_z), S-HMM (+ özellik altkümeleri: yalnız ortalama / + oran / + kazanç / + kimlik; yalnız yoğun / + b̂), NLMS, NLMS-dc, KF-k, SB, etiket (yok / gecikmeli gerçek / ReFIT-dik), Kons (yok / KR-047 / BF; + yanlış sakinlik enjeksiyonu), **D9** (tam sistem), **P9** (D9 + günler arası eşlenmiş sabit regülatörler), **C9** (D9 + regülatör dizileri oturum içinde karıştırılmış), W8 (eski §12.13 kuralı, tarihsel tek koşu).
+
+**Birincil aile (Holm):** D9 − R5, D9 − G0, D9 − P9, D9 − C9. **İkincil aile:** G1 − G0, G0 − R5, KF − NLMS-dc, BF − yok (yanlış sakinlik), S-HMM − S-BOC(wm_z). Oturum birimli kesin Wilcoxon (seed'ler önce ortalanır); her giriş kuralı için Day-0 maliyeti; KV7 bant dışılığı. ε_eq = `v9.gates.eps_eq` (0,005).
+
+**AYAR kümesi (KR-055):** Indy 6 oturum (V8'in 3'ü + yedeklerden gün aralığına göre tabakalı 3, sonuçlardan önce sabit); Loco 3 (serbest oturum yok; yön ve tutarlılık okunur).
+
+**Sentetik enjeksiyon (F2, yalnız Day-0 val ve ÖN dilimleri, `src/v2/inject.py`):** ham sayımlar üzerinde (binom inceltme / Poisson ekleme; sayım yapısı korunur) kanal başına kazanç / ofset rastgele yürüyüşü, küresel oran düşüşü (Indy benzeri 0,084 → 0,037), ölü kanal, %10–30 kimlik takası, gün sınırı (ÖN günü eklemesi), davranış sızıntısı (kayma yok, davranış istatistiği değişir), yanlış sakinlik (A_ton = 0 zorlanır). Seed'ler `v9.inject.seeds`. **K2:** G0'ın Day-0 bedeli ≤ R5'inki; G1 kurtarma doğruluğu ve süresi ≥ G0; çöküş belirtisi yok (kodlanmış hız varyansı çökmez, ln a sınırda yığılmaz).
+
+**Augmentation #14 (§12.19 eki, çevrimdışı, M kolu):** σ_g 0,2 → 0,3; pencere başına küresel kazanç (`augment.sigma_global`), ortalama ofseti (`augment.sigma_offset`), kanal takası (`augment.p_swap`, `augment.swap_frac`). Yeni M omurgası (`configs/v2_pretrain_v9.yaml`) V8 M ile paralel eğitilir; F5'te A ve D9 iki omurgada (`--backbone-tag v8 | v9aug`) karşılaştırılır.
+
+### 12.28 Kapalı döngü simülatörü V9-sim (F7, KR-054)
+Efference copy ve niyet etiketleri ancak kapalı döngüde nedenseldir. Kod: `src/v2/sim.py`, `experiments/v2_v9_sim.py`; parametreler `v9.sim`.
+```
+Görev: rastgele hedefler → sentetik kullanıcı (ReFIT uyumlu | uydurulmuş PLM | LQG; görsel gecikme 100–133 ms; iç model
+       uyumsuzluğu; uyumlu / uyumsuz) → niyet c_t
+Kodlayıcı-beyin: Day-0'a uydurulmuş Poisson LDS (gizil dinamik + exp okuma, doğrusal olmayan) + çıktı-null yönde geri
+       besleme hatası; kayma enjeksiyonu (§12.27) → sayımlar → V9 dekoder → v̂ → imleç x(t+1) = x(t) + Δt·v̂
+Efference copy: imleç + hedef, τ_v gecikmeli → Beyincik-WM gerçek ileri model (Smith tahmincisi ŷ(t) = P̂[u](t) + (y(t−τ) − P̂[u](t−τ)))
+Değerlendirme: yer gerçeği niyet → etiket kalitesi, sensör ROC; hedef/dk, isabet süresi
+```
+- Tuzaklar ve önlemler: politika döngüselliği (birden çok kullanıcı modeli; simüle ReFIT kalitesi gerçek tanıya R² 0,44–0,75 kalibre), kodlayıcı ve dekoderin aynı model sınıfından olması (Poisson + doğrusal olmayan kodlayıcı; Day-0 val'de co-bps ve PSTH ile doğrulanır), uyumlu / uyumsuz kullanıcı ayrı raporlanır, maymun parametresi yok (BrainGate / maymun BMI parametreleri ödünç; aktarım varsayımı).
+- **K6:** bilinen kapalı döngü olgularının yeniden üretimi: kutu genişliği ve geçmiş uzunluğunda çevrimdışı / çevrimiçi sıralamanın tersine dönüşü, kazanç ve yumuşatma U-eğrileri. Kalırsa yalnız açık döngü raporu.
