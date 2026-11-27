@@ -216,7 +216,7 @@ def main() -> None:
                       and float(np.nanmean([d_["auroc_hmm"] for d_ in dets]))
                       >= float(np.nanmean([d_["auroc_energy"] for d_ in dets])) + float(sc["auroc_margin"])
                       and min(c_["temper"] for c_ in mc) >= float(sc["temper_min"]))
-            write_gate(cfg, "K3", primate, bool(passed), {
+            write_gate(cfg, "K3" if a.backbone_tag == "v8" else f"K3_{a.backbone_tag}", primate, bool(passed), {
                 "latency_median_s": float(np.median([c_["latency_median_s"] for c_ in mc])),
                 "latency_p90_s": float(np.median([c_["latency_p90_s"] for c_ in mc])),
                 "auroc_hmm": float(np.nanmean([d_["auroc_hmm"] for d_ in dets])),

@@ -143,10 +143,11 @@ def main() -> None:
             interior = lambda v: 0 < int(np.argmax(v)) < len(v) - 1           # noqa: E731
             rev = int(np.argmax(o)) != int(np.argmax(s_))
             passed = bool(interior(g) and (interior(s_) or rev))
-            write_gate(cfg, "K6", primate, passed, {"gain_curve": g.tolist(), "smooth_curve": s_.tolist(),
-                                                   "offline_smooth_r2": o.tolist(), "gain_interior": interior(g),
-                                                   "smooth_interior": interior(s_), "offline_online_reversal": rev,
-                                                   "fallback": None if passed else "yalnız açık döngü raporu"})
+            write_gate(cfg, "K6" if a.backbone_tag == "v8" else f"K6_{a.backbone_tag}", primate, passed,
+                       {"gain_curve": g.tolist(), "smooth_curve": s_.tolist(),
+                        "offline_smooth_r2": o.tolist(), "gain_interior": interior(g),
+                        "smooth_interior": interior(s_), "offline_online_reversal": rev,
+                        "fallback": None if passed else "yalnız açık döngü raporu"})
     logger.save_json("results.json", rows)
     print(f"koşu klasörü: {logger.dir}")
 

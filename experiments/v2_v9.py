@@ -208,9 +208,10 @@ def main() -> None:
             best_dc, best_st = np.nanmax(list(dc.values())), np.nanmax(list(st.values()))
             kf_def = kf.get(int(cfg["v9"]["readout"]["k"]), float("nan"))
             passed = bool(stable and best_dc >= best_st - eps and kf_def >= best_dc - eps)
-            write_gate(cfg, "K4", primate, passed, {"nlms_dc": dc, "nlms_stale": st, "kf": kf, "stable_to": km,
-                                                   "best_dc": best_dc, "best_stale": best_st, "kf_default": kf_def,
-                                                   "fallback": None if passed else "NLMS-dc"})
+            write_gate(cfg, "K4" if a.backbone_tag == "v8" else f"K4_{a.backbone_tag}", primate, passed,
+                       {"nlms_dc": dc, "nlms_stale": st, "kf": kf, "stable_to": km,
+                        "best_dc": best_dc, "best_stale": best_st, "kf_default": kf_def,
+                        "fallback": None if passed else "NLMS-dc"})
         elif a.phase == "f5":
             d9, r5, p9, c9 = (day_k_mean(rows, c, primate) for c in ("D9", "R5", "P9", "C9"))
             sd9, sr5 = session_means(rows, "D9", primate), session_means(rows, "R5", primate)

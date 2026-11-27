@@ -114,7 +114,7 @@ def main() -> None:
         passed = (det["cost"]["G0"] <= det["cost"]["R5"] + eps and det["recovery"]["G1"] >= det["recovery"]["G0"] - eps
                   and not coll)
         det["fallback"] = None if passed else "G0'da dur (G1 / G2 yok)"
-        write_gate(cfg, "K2", primate, bool(passed), det)
+        write_gate(cfg, "K2" if a.backbone_tag == "v8" else f"K2_{a.backbone_tag}", primate, bool(passed), det)
     logger.save_json("results.json", rows)
     print(f"koşu klasörü: {logger.dir}")
 

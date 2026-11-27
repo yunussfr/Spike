@@ -175,17 +175,16 @@ uv run python notebooks/paketle.py --yalniz-kod
 
 | # | Defter | Ayar | Çıktı | Durma noktası |
 |---|---|---|---|---|
-| 1 | `v9_veri.ipynb` | CPU, yüksek RAM | 3 yeni Indy AYAR önbelleği (~455 MB) | kanal hizalaması |
-| 2 | `v9_egitim.ipynb` | GPU, `KIP = "ayar"` | `runs_v9/` (#14, seed 100–102) | Day-0 val R² (Indy ≈ 0,77) |
-| 3 | `v9_f0_f1.ipynb` | GPU, `BACKBONE = "v8"` | F1 WM, F0 teşhis | K0, K1 |
-| 4 | `v9_f2_f3.ipynb` | GPU, `BACKBONE = "v8"` | enjeksiyon, sensör kalibrasyonu | K2, K3 |
-| 5 | `v9_f4_f5.ipynb` | GPU, önce `v8`, sonra `v9aug` | okuma taraması, entegrasyon, ön kayıt | K4, K5, F5 tablosu |
-| 6 | `v9_egitim.ipynb` | `KIP = "rapor"` | `runs_v9/` (seed 0–4) | — |
-| 7 | `v9_f6_test.ipynb` | `PROTOKOL = "test"`, sonra `"ext"`; iki omurga | TEST / EK tabloları | — |
-| 8 | `v9_f7_sim.ipynb` | GPU | kapalı döngü simülatörü | K6 |
+| 1 | `v9_veri.ipynb` | CPU, yüksek RAM (`HAYVANLAR = ["indy", "loco"]`) | eksik oturum önbellekleri (Indy +3 AYAR dahil) | kanal hizalaması |
+| 2 | `v9_egitim.ipynb` | GPU, `HAYVANLAR = ["indy", "loco"]`, `OMURGALAR = ["v8", "v9aug"]`, `KIP = "ayar"` | `runs_v8/` (V8 M) ve `runs_v9/` (#14 M), seed 100–102 | Day-0 val R² (Indy ≈ 0,77) |
+| 3 | `v9_f0_f1.ipynb` | GPU, `HAYVANLAR = ["indy", "loco"]`, `OMURGALAR = ["v8", "v9aug"]` | F1 WM (hayvan başına), F0 teşhis | K0, K1 |
+| 4 | `v9_f2_f3.ipynb` | GPU, `HAYVANLAR = ["indy", "loco"]`, `OMURGALAR = ["v8", "v9aug"]` | enjeksiyon, sensör kalibrasyonu (`v9_refs/sensor_*`) | K2, K3 |
+| 5 | `v9_f4_f5.ipynb` | GPU, `HAYVANLAR = ["indy", "loco"]`, `OMURGALAR = ["v8", "v9aug"]` | okuma taraması, entegrasyon, ön kayıt, birleşik tablo | K4, K5, F5 tablosu |
+| 6 | `v9_egitim.ipynb` | `KIP = "rapor"` (iki hayvan, iki omurga) | `runs_v8/` ve `runs_v9/` (seed 0–4) | — |
+| 7 | `v9_f6_test.ipynb` | `PROTOKOL = "test"`, sonra `"ext"`; iki hayvan × iki omurga | TEST / EK tabloları (`v9aug` − `v8` dahil) | — |
+| 8 | `v9_f7_sim.ipynb` | GPU, iki hayvan × iki omurga | kapalı döngü simülatörü | K6 |
 
-2 ile 3–5 paralel koşabilir (farklı sekmeler). Her hayvan kendi sekmesinde (`HAYVAN = "indy"` / `"loco"`).
-Her defterde önce `DUMAN = True` ile tek seed denenebilir (kapı sonuçları karar için kullanılmaz).
+Tüm defterler varsayılan olarak hem `indy` hem `loco` (`HAYVANLAR = ["indy", "loco"]`) ve hem `v8` hem `v9aug` (`OMURGALAR = ["v8", "v9aug"]`) için sırayla koşar; paralellik için ayrı sekmelerde tek hayvan (`["indy"]` / `["loco"]`) veya tek omurga (`["v8"]` / `["v9aug"]`) seçilebilir. Her adım `_bitti/` ile işaretlenir, kopma sonrası yeniden **Tümünü çalıştır** bitenleri atlar. `DUMAN = True` denemeleri `/content/duman` veya `/content/duman_v9` altına yazar (Drive'ı kirletmez; kapı sonuçları karar için kullanılmaz).
 
 ## Kurallar
 

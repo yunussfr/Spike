@@ -60,8 +60,9 @@ def cond_table(rows: list[dict[str, Any]], f_min: float, f_max: float) -> list[s
     conds = list(dict.fromkeys(r["cond"] for r in rows))
     lines = ["### Koşullar", "", "| Koşul | Day-0 R² | Day-0 maliyeti (A − c) | Day-k R² | elektrot sonrası R² | toparlanma s (medyan) "
              "| algılama s (medyan) | KV7 bant dışı |", "|---|---|---|---|---|---|---|---|"]
-    d0A = [r["r2"] for r in rows if r["cond"] == "A" and r.get("scenario") == "crossday" and r.get("day") == 0]
     for c in conds:
+        base_a = f"A@{c.split('@', 1)[1]}" if "@" in c else "A"
+        d0A = [r["r2"] for r in rows if r["cond"] == base_a and r.get("scenario") == "crossday" and r.get("day") == 0]
         rs = [r for r in rows if r["cond"] == c]
         d0 = [r["r2"] for r in rs if r.get("scenario") == "crossday" and r.get("day") == 0]
         dk = [r["r2"] for r in rs if r.get("scenario") == "crossday" and r.get("day", 0) > 0]

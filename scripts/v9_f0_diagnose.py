@@ -59,7 +59,7 @@ def main() -> None:
     a = p.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     cfg = apply_overrides(load_config(a.config), a.set)
-    cfg["experiment"]["name"] = f"{cfg['experiment']['name']}_f0"
+    cfg["experiment"]["name"] = f"{cfg['experiment']['name']}_f0_{a.backbone_tag}"
     device = resolve_device(cfg["experiment"]["device"])
     seeds = a.seeds if a.seeds is not None else cfg["experiment"]["tune_seeds"]
     logger = RunLogger(cfg, seeds, a.config)
@@ -151,9 +151,10 @@ def main() -> None:
             rows += rr
             res.setdefault("c", {})[seed] = {x["cond"]: x["r2"] for x in rr}
         out[primate] = res
-        write_gate(cfg, "K0", primate, k0, {"frac_shifted": frac, "ln_mean_z2": energy, "balance_D": D_k,
-                                            "session": tgt, "behavior_leak_median_corr": res["e"]["median_abs_corr"],
-                                            "note": None if k0 else "referans istatistikleri gözden geçirilir; F1'e geçilir"})
+        write_gate(cfg, "K0" if a.backbone_tag == "v8" else f"K0_{a.backbone_tag}", primate, k0,
+                   {"frac_shifted": frac, "ln_mean_z2": energy, "balance_D": D_k,
+                    "session": tgt, "behavior_leak_median_corr": res["e"]["median_abs_corr"],
+                    "note": None if k0 else "referans istatistikleri gözden geçirilir; F1'e geçilir"})
         logger.save_json("f0.json", out)
     logger.save_json("results.json", rows)
     print(json.dumps({p_: {k: v for k, v in r_.get("a", {}).items() if k != "mean_u"} for p_, r_ in out.items()},

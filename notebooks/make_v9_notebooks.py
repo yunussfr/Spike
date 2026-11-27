@@ -65,10 +65,18 @@ surum = json.loads((KOD / "KOD_SURUMU.json").read_text(encoding="utf-8"))
 print("kod:", surum["commit"], "(kirli)" if surum["dirty"] else "(temiz)", "| paket:", surum["paket_zamani"])
 print("önbellek:", len(list(CACHE.glob("*.pt"))), "dosya")
 ENV = {**os.environ, "PYTHONFAULTHANDLER": "1", "PYTHONIOENCODING": "utf-8"}
-ONLINE = D / "runs_v9_online"                          # tüm V9 faz koşuları
-REFS, GATES, TABLO = D / "v9_refs", D / "gates", D / "v9_tablolar"
+_duman = bool(globals().get("DUMAN"))
+KOK_CIKTI = pathlib.Path("/content/duman_v9") if _duman else D
+ONLINE = KOK_CIKTI / "runs_v9_online"                  # tüm V9 faz koşuları
+REFS, GATES, TABLO = KOK_CIKTI / "v9_refs", KOK_CIKTI / "gates", KOK_CIKTI / "v9_tablolar"
 for p in (ONLINE, REFS, GATES, TABLO):
-    p.mkdir(exist_ok=True)
+    p.mkdir(parents=True, exist_ok=True)
+if _duman:                                             # duman koşusu Drive'ı kirletmez; mevcut referans / kapılar okunur
+    for src_d, dst_d in ((D / "v9_refs", REFS), (D / "gates", GATES)):
+        if src_d.exists():
+            for fp in src_d.iterdir():
+                if fp.is_file() and not (dst_d / fp.name).exists():
+                    shutil.copy2(fp, dst_d / fp.name)
 ISARET = ONLINE / "_bitti"
 ISARET.mkdir(exist_ok=True)
 ORTAK = [f"experiment.log_dir={ONLINE}", f"v9.refs_dir={REFS}", f"v9.gates_dir={GATES}"]
@@ -84,13 +92,15 @@ print('kurulumdan önceki torch:', _onceki, '(üstteki satırla aynı olmalı; f
 ''')
 
 RUNNER = code('''
-def egitim_kosulari(backbone):
+def egitim_kosulari(hayvan, backbone):
     """Omurga etiketi → checkpoint klasörleri (v8: V8 M kolu; v9aug: #14 augmentation'lı M)."""
     if backbone == "v8":
-        k = sorted(glob.glob(str(D / "runs_v8" / f"*_v2_pretrain_v8_{HAYVAN}_seeds*")))
+        k = sorted(glob.glob(str(D / "runs_v8" / f"*_v2_pretrain_v8_{hayvan}_seeds*")))
+    elif backbone == "v9aug":
+        k = sorted(glob.glob(str(D / "runs_v9" / f"*_v2_pretrain_v9_{hayvan}_seeds*")))
     else:
-        k = sorted(glob.glob(str(D / "runs_v9" / f"*_v2_pretrain_v9_{HAYVAN}_seeds*")))
-    assert k, f"{backbone}: eğitim koşusu yok ({HAYVAN})"
+        raise ValueError(f"bilinmeyen omurga: {backbone!r} (izinli: 'v8', 'v9aug')")
+    assert k, f"{backbone}: eğitim koşusu yok ({hayvan}) — önce v9_egitim.ipynb"
     return k
 
 
@@ -99,7 +109,8 @@ def adim(anahtar, betik, *args, config="configs/v2_v9.yaml", ortak=True, deneme_
     isaret = ISARET / anahtar
     if isaret.exists():
         print("[atla]", anahtar)
-        return
+        kayit = isaret.read_text(encoding="utf-8").strip()
+        return kayit if kayit and pathlib.Path(kayit).exists() else None
     for deneme in range(1, deneme_sayisi + 1):
         cmd = ["python", betik, "--config", config, *args]
         if ortak:
@@ -115,16 +126,16 @@ def adim(anahtar, betik, *args, config="configs/v2_v9.yaml", ortak=True, deneme_
         print(f"{anahtar} deneme {deneme}: çıkış {rc}, {(time.time() - t0) / 60:.1f} dk → {klas[-1] if klas else '-'}",
               flush=True)
         if rc == 0:
-            isaret.touch()
+            isaret.write_text(klas[-1] if klas else "", encoding="utf-8")
             return klas[-1] if klas else None
         print(metin[-3000:])
     raise RuntimeError(f"{anahtar}: {deneme_sayisi} denemede de başarısız; log: {ONLINE}")
 
 
-def kapi(*adlar):
-    for a in adlar:
-        p = GATES / f"{a}_{HAYVAN}.md"
-        print(p.read_text(encoding="utf-8") if p.exists() else f"{p.name} yok")
+def kapi(ad, hayvan, backbone="v8"):
+    etiket = ad if backbone == "v8" else f"{ad}_{backbone}"
+    p = GATES / f"{etiket}_{hayvan}.md"
+    print(p.read_text(encoding="utf-8") if p.exists() else f"{p.name} yok")
 
 
 def son_klasor(desen):
@@ -145,9 +156,9 @@ def veri() -> None:
     head = md('''
 # Spike V9: veri (KR-055 AYAR oturumları)
 
-**Ne yapar:** `configs/v2_v9.yaml`'ın tüm rol oturumlarının önbelleğini hazırlar. V8'den Drive'da olanlar atlanır;
-yeni olan yalnız Indy'nin 3 AYAR oturumudur (`indy_20160927_04`, `indy_20161011_03`, `indy_20161206_02`; toplam
-~455 MB). Sonra kanal hizalaması (KR-052) denetlenir. Denetim raporu (V8) yeniden yazılmaz.
+**Ne yapar:** `configs/v2_v9.yaml`'ın tüm rol oturumlarının önbelleğini hazırlar (`HAYVANLAR = ["indy", "loco"]`).
+Drive'da hazır olanlar atlanır; V8'in üstüne yeni olan yalnız Indy'nin 3 AYAR oturumudur (`indy_20160927_04`,
+`indy_20161011_03`, `indy_20161206_02`; toplam ~455 MB). Sonra kanal hizalaması (KR-052) denetlenir.
 
 **Çalışma zamanı:** CPU, yüksek RAM. Önce `notebooks/README.md` (V9) hazırlık adımı.
 ''')
@@ -163,7 +174,7 @@ yeni olan yalnız Indy'nin 3 AYAR oturumudur (`indy_20160927_04`, `indy_20161011
                           '(not DENETIMI_YENILE\n               and all(')
         if c["cell_type"] == "code" and "audit_sessions.py" in s:
             continue                                                         # V9'da denetim raporu yok
-        if c["cell_type"] == "markdown" and ("Denetim" in s and "audit" in s.lower()):
+        if c["cell_type"] == "markdown" and "Denetim" in s and ("audit" in s.lower() or "Adım 0" in s):
             continue
         s = s.replace("/content/v8_log", "/content/v9_log").replace("v8_veri.ipynb", "v9_veri.ipynb")
         s = s.replace("önbelleği, .mat'ı ve v8_audit.md Drive'da hazır", "önbelleği ve .mat'ı Drive'da hazır")
@@ -172,7 +183,7 @@ yeni olan yalnız Indy'nin 3 AYAR oturumudur (`indy_20160927_04`, `indy_20161011
     out.append(md('''
 ## Bitince
 
-Kanal hizalaması tamam yazısını gördüysen `v9_egitim.ipynb` (#14) ve `v9_f0_f1.ipynb` ile devam et.
+Kanal hizalaması tamam yazısını gördüysen `v9_egitim.ipynb` (`v8` + `v9aug`, iki hayvan) ve `v9_f0_f1.ipynb` ile devam et.
 '''))
     write("v9_veri.ipynb", out, gpu=False)
 
@@ -180,82 +191,103 @@ Kanal hizalaması tamam yazısını gördüysen `v9_egitim.ipynb` (#14) ve `v9_f
 def egitim() -> None:
     cells = [
         md('''
-# Spike V9: #14 augmentation'lı M omurgası (KR-054)
+# Spike V9: omurga eğitimi (`v8` M + `v9aug` #14 M; iki hayvan)
 
-**Ne yapar:** `configs/v2_pretrain_v9.yaml` ile M kolunu (`multiday`, finetune full) genişletilmiş augmentation'la
-(σ_g 0,3, küresel kazanç, ortak ofset, kanal takası) eğitir. V8 M checkpoint'leri değişmez; V9 F0–F4 onlarla koşar,
-bu omurga F5 ve F6'da (`BACKBONE = "v9aug"`) ikinci kol olur.
+**Ne yapar:** Seçilen hayvanlar (`HAYVANLAR`) ve omurgalar (`OMURGALAR`) için çoklu-gün M kolunu (`multiday`,
+`finetune: full`) eğitir:
+- `v8`: `configs/v2_pretrain_v8.yaml` → `Drive'ım/Spike_colab/runs_v8/` (V8 M omurgası; `_bitti/` işaretleri `v8_egitim.ipynb` ile uyumludur).
+- `v9aug`: `configs/v2_pretrain_v9.yaml` → `Drive'ım/Spike_colab/runs_v9/` (#14 genişletilmiş augmentation: σ_g 0,3, küresel kazanç, ortak ofset, kanal takası).
 
-- `KIP = "ayar"`: seed 100–102 (F5 için). `KIP = "rapor"`: seed 0–4 (F6 için).
-- Çıktı: Drive'ım/Spike_colab/runs_v9/. Çalışma zamanı **GPU (L4)**; V8 M ile aynı GPU türü.
+Her `(omurga, hayvan, seed)` ayrı süreçte ve `--resume` ile koşar (KR-043); bağlantı koparsa yeniden **Tümünü çalıştır**
+bitenleri `[atla]` ile geçer.
+
+- `KIP = "ayar"`: seed 100–102 (F0–F5, F7 için). `KIP = "rapor"`: seed 0–4 (F6 için). `KIP = "hepsi"`: ikisi birden.
+- Çalışma zamanı **GPU (L4)**; `v8` ve `v9aug` aynı GPU türünde eğitilmelidir.
 '''),
         md("## 1. Ayarlar"),
         code('''
-HAYVAN = "indy"                    # indy | loco — her hayvan kendi sekmesinde
-KIP = "ayar"                       # ayar (seed 100–102) | rapor (seed 0–4)
+HAYVANLAR = ["indy", "loco"]       # indy, loco — tek hayvan için ör. ["indy"] veya ["loco"]
+OMURGALAR = ["v8", "v9aug"]        # v8 (V8 M → runs_v8/) | v9aug (#14 M → runs_v9/)
+KIP = "ayar"                       # ayar (seed 100–102) | rapor (seed 0–4) | hepsi (ikisi birden)
 DRIVE_KLASOR = "/content/drive/MyDrive/Spike_colab"
-DUMAN = False                      # True: 1 epoch'luk deneme (çıktı /content/duman)
-SEEDLER = [100, 101, 102] if KIP == "ayar" else [0, 1, 2, 3, 4]
-AD = "v2_pretrain_v9"
+DUMAN = False                      # True: 1 epoch + tek seed deneme (çıktı /content/duman, Drive'a yazılmaz)
+SEEDLER = ([100, 101, 102] if KIP == "ayar" else [0, 1, 2, 3, 4] if KIP == "rapor"
+           else [100, 101, 102, 0, 1, 2, 3, 4])
+if DUMAN:
+    SEEDLER = SEEDLER[:1]
 '''),
         md("## 2. GPU"), GPU, md("## 3. Drive, kod ve önbellek"), SETUP, md("## 4. Bağımlılıklar ve testler"), DEPS,
         md("## 5. Eğitim"),
         code('''
-LOG_DIR = "/content/duman" if DUMAN else str(D / "runs_v9")
-os.makedirs(LOG_DIR, exist_ok=True)
-EISARET = pathlib.Path(LOG_DIR) / "_bitti"
-EISARET.mkdir(exist_ok=True)
+OMURGA_AYAR = {
+    "v8":    ("configs/v2_pretrain_v8.yaml", "v2_pretrain_v8", "runs_v8", ["multiday.finetune=full"], "_multiday"),
+    "v9aug": ("configs/v2_pretrain_v9.yaml", "v2_pretrain_v9", "runs_v9", [], ""),
+}
 
 
-def klasorler(seed):
-    return sorted(glob.glob(f"{LOG_DIR}/*_{AD}_{HAYVAN}_seeds{seed}"), reverse=True)
+def klasorler(log_dir, ad, hayvan, seed):
+    return sorted(glob.glob(f"{log_dir}/*_{ad}_{hayvan}_seeds{seed}"), reverse=True)
 
 
-for seed in SEEDLER:
-    isaret = EISARET / f"{AD}_{HAYVAN}_s{seed}"
-    if isaret.exists():
-        print("[atla]", seed)
-        continue
-    for deneme in (1, 2, 3):
-        havuz = klasorler(seed)
-        cmd = ["python", "experiments/v2_pretrain.py", "--config", "configs/v2_pretrain_v9.yaml", "--primates", HAYVAN,
-               "--seeds", str(seed), "--stages", "multiday", "--set", f"experiment.log_dir={LOG_DIR}",
-               f"experiment.name={AD}"]
-        if KIP == "rapor":
-            cmd.append("--report-test")
-        if havuz:
-            cmd += ["--resume", *havuz]
-        if DUMAN:
-            cmd += ["--epochs", "1"]
-        log = pathlib.Path(LOG_DIR) / f"log_{AD}_{HAYVAN}_s{seed}_{deneme}.txt"
-        t0 = time.time()
-        with open(log, "w", encoding="utf-8") as f:
-            rc = subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, env=ENV).returncode
-        yeni = klasorler(seed)
-        if yeni:
-            shutil.copy(KOD / "KOD_SURUMU.json", pathlib.Path(yeni[0]) / "KOD_SURUMU.json")
-        print(f"{HAYVAN} seed {seed} deneme {deneme}: çıkış {rc}, {(time.time() - t0) / 60:.1f} dk", flush=True)
-        if rc == 0:
-            isaret.touch()
-            break
-        print(log.read_text(encoding="utf-8")[-3000:])
-    else:
-        raise RuntimeError(f"seed {seed}: 3 denemede de başarısız")
-print("BİTTİ:", HAYVAN, KIP, SEEDLER)
+for bb in OMURGALAR:
+    assert bb in OMURGA_AYAR, f"bilinmeyen omurga: {bb!r}"
+    cfg_yolu, ad, alt_klasor, ek_set, ek_isaret = OMURGA_AYAR[bb]
+    log_dir = f"/content/duman/{alt_klasor}" if DUMAN else str(D / alt_klasor)
+    os.makedirs(log_dir, exist_ok=True)
+    e_isaret = pathlib.Path(log_dir) / "_bitti"
+    e_isaret.mkdir(exist_ok=True)
+    for h in HAYVANLAR:
+        for seed in SEEDLER:
+            isaret = e_isaret / f"{ad}_{h}_s{seed}{ek_isaret}"
+            if isaret.exists():
+                print(f"[atla] {bb} {h} seed {seed}")
+                continue
+            for deneme in (1, 2, 3):
+                havuz = klasorler(log_dir, ad, h, seed)
+                cmd = ["python", "experiments/v2_pretrain.py", "--config", cfg_yolu, "--primates", h,
+                       "--seeds", str(seed), "--stages", "multiday", "--set",
+                       f"experiment.log_dir={log_dir}", f"experiment.name={ad}", *ek_set]
+                if seed < 100:
+                    cmd.append("--report-test")
+                if havuz:
+                    cmd += ["--resume", *havuz]
+                if DUMAN:
+                    cmd += ["--epochs", "1"]
+                log = pathlib.Path(log_dir) / f"log_{ad}_{h}_s{seed}{ek_isaret}_{deneme}.txt"
+                t0 = time.time()
+                with open(log, "w", encoding="utf-8") as f:
+                    rc = subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, env=ENV).returncode
+                yeni = klasorler(log_dir, ad, h, seed)
+                if yeni:
+                    shutil.copy(KOD / "KOD_SURUMU.json", pathlib.Path(yeni[0]) / "KOD_SURUMU.json")
+                print(f"{bb} {h} seed {seed} deneme {deneme}: çıkış {rc}, {(time.time() - t0) / 60:.1f} dk → "
+                      f"{yeni[0] if yeni else '-'}", flush=True)
+                if rc == 0:
+                    isaret.touch()
+                    break
+                print(log.read_text(encoding="utf-8")[-3000:])
+            else:
+                raise RuntimeError(f"{bb} {h} seed {seed}: 3 denemede de başarısız; log: {log_dir}")
+print("BİTTİ:", OMURGALAR, HAYVANLAR, KIP, SEEDLER)
 '''),
         md('''
 ## 6. Durma noktası
 
-Day-0 val R²'yi V8 M ile karşılaştır (Indy ≈ 0,77). #14 bunu belirgin düşürdüyse (ör. < 0,74) F5'te ikinci kola
-geçmeden Claude'a getir.
+Day-0 val R²'yi `v8` ve `v9aug` arasında karşılaştır (Indy ≈ 0,77). `#14` (`v9aug`) bunu belirgin düşürdüyse
+(ör. Indy < 0,74) sonraki fazlara geçmeden Claude'a getir.
 '''),
         code('''
-for s in SEEDLER:
-    for k in klasorler(s):
-        t = pathlib.Path(k) / "table.md"
-        print(pathlib.Path(k).name, sorted(p.name for p in pathlib.Path(k).glob("*.pt")))
-        if t.exists():
-            print(t.read_text(encoding="utf-8"))
+for bb in OMURGALAR:
+    _, ad, alt_klasor, _, _ = OMURGA_AYAR[bb]
+    log_dir = f"/content/duman/{alt_klasor}" if DUMAN else str(D / alt_klasor)
+    print(f"\\n========== {bb} ({alt_klasor}) ==========")
+    for h in HAYVANLAR:
+        for s in SEEDLER:
+            for k in klasorler(log_dir, ad, h, s):
+                t = pathlib.Path(k) / "table.md"
+                print(pathlib.Path(k).name, sorted(p.name for p in pathlib.Path(k).glob("*.pt")))
+                if t.exists():
+                    print(t.read_text(encoding="utf-8"))
 '''),
     ]
     write("v9_egitim.ipynb", cells)
@@ -269,11 +301,11 @@ def phase_nb(name: str, title: str, intro: str, settings: str, body: list[dict],
 
 
 SET_TUNE = '''
-HAYVAN = "indy"                    # indy | loco — her hayvan kendi sekmesinde
-BACKBONE = "v8"                    # v8 (V8 M) | v9aug (#14) — F0–F4 yalnız v8
+HAYVANLAR = ["indy", "loco"]       # indy, loco — tek hayvan için ör. ["indy"] veya ["loco"]
+OMURGALAR = ["v8", "v9aug"]        # v8 (V8 M) | v9aug (#14 M) — tek omurga için ör. ["v8"]
 DRIVE_KLASOR = "/content/drive/MyDrive/Spike_colab"
 SEEDLER = [100, 101, 102]          # ayar seed'leri (yalnız AYAR / Day-0 / ÖN; test yok)
-DUMAN = False                      # True: tek seed (hızlı deneme; kapı sonuçları karar için kullanılmaz)
+DUMAN = False                      # True: tek seed, çıktı /content/duman_v9 (karar için kullanılmaz)
 if DUMAN:
     SEEDLER = SEEDLER[:1]
 S = [str(s) for s in SEEDLER]
@@ -284,93 +316,128 @@ def main() -> None:
     veri()
     egitim()
     phase_nb("v9_f0_f1.ipynb", "Spike V9: F0 teşhis + F1 Beyincik-WM (K0, K1)",
-             "**Ne yapar:** F1 Beyincik-WM'yi Day-0'da uydurur ve seçer (K1; kalırsa FB1 statik FA), sonra F0 teşhisini "
-             "koşar (işaretli kanal kayması ve enerji körlüğü, λ_max/tr(R), NLMS / NLMS-dc taraması, gün istatistikleri, "
-             "davranış sızıntısı; K0). Test oturumlarına dokunulmaz. Çalışma zamanı **GPU (L4)**.",
+             "**Ne yapar:** F1 Beyincik-WM'yi her hayvan için Day-0'da uydurur ve seçer (omurgadan bağımsız; K1, "
+             "kalırsa FB1 statik FA), sonra her omurga × hayvan için F0 teşhisini koşar (işaretli kanal kayması ve "
+             "enerji körlüğü, λ_max/tr(R), NLMS / NLMS-dc taraması, gün istatistikleri, davranış sızıntısı; K0). "
+             "Test oturumlarına dokunulmaz. Çalışma zamanı **GPU (L4)**.",
              SET_TUNE, [
-                 md("## 6. F1 — Beyincik-WM (yalnız Day-0)"),
-                 code('adim(f"f1_wm_{HAYVAN}", "experiments/v2_v9_wm.py", "--primates", HAYVAN)\nkapi("K1")'),
+                 md("## 6. F1 — Beyincik-WM (yalnız Day-0, omurgadan bağımsız)"),
+                 code('for h in HAYVANLAR:\n'
+                      '    adim(f"f1_wm_{h}", "experiments/v2_v9_wm.py", "--primates", h)\n'
+                      '    kapi("K1", h)'),
                  md("## 7. F0 — teşhis"),
-                 code('adim(f"f0_{HAYVAN}_{BACKBONE}", "scripts/v9_f0_diagnose.py", "--primates", HAYVAN, "--seeds", *S,\n'
-                      '     "--backbone-tag", BACKBONE, "--runs", *egitim_kosulari(BACKBONE))\nkapi("K0")'),
+                 code('for bb in OMURGALAR:\n'
+                      '    for h in HAYVANLAR:\n'
+                      '        adim(f"f0_{h}_{bb}", "scripts/v9_f0_diagnose.py", "--primates", h, "--seeds", *S,\n'
+                      '             "--backbone-tag", bb, "--runs", *egitim_kosulari(h, bb))\n'
+                      '        kapi("K0", h, bb)'),
              ], "K0 ve K1 raporlarını (Drive'ım/Spike_colab/gates/) Claude'a getir. K1 kaldıysa FB1 otomatik "
                 "kaydedildi; K0 kaldıysa referans istatistikleri birlikte gözden geçirilir.")
     phase_nb("v9_f2_f3.ipynb", "Spike V9: F2 enjeksiyon + F3 sensör (K2, K3)",
-             "**Ne yapar:** F2: Day-0 val ve ÖN günlerine bilinen bozulmalar (kazanç / ofset yürüyüşü, oran düşüşü, ölü "
-             "kanal, kimlik takası, gün sınırı, davranış sızıntısı); G0 / G1 / G2'nin Day-0 bedeli, kurtarması, çöküşü "
-             "(K2). F3: bir-günü-referans eşlemesiyle sensör kalibrasyonu, AYAR'da karar ilgisi (AUROC), a*_m (K3). "
-             "**Önce:** `v9_f0_f1.ipynb` bitmiş olmalı.",
+             "**Ne yapar:** Her omurga × hayvan için F2: Day-0 val ve ÖN günlerine bilinen bozulmalar (kazanç / ofset "
+             "yürüyüşü, oran düşüşü, ölü kanal, kimlik takası, gün sınırı, davranış sızıntısı); G0 / G1 / G2'nin Day-0 "
+             "bedeli, kurtarması, çöküşü (K2). F3: bir-günü-referans eşlemesiyle sensör kalibrasyonu (`v9_refs/sensor_*`), "
+             "AYAR'da karar ilgisi (AUROC), a*_m (K3). **Önce:** `v9_f0_f1.ipynb` bitmiş olmalı.",
              SET_TUNE, [
                  md("## 6. F2 — enjeksiyon"),
-                 code('adim(f"f2_{HAYVAN}_{BACKBONE}", "experiments/v2_v9_inject.py", "--primates", HAYVAN, "--seeds", *S,\n'
-                      '     "--backbone-tag", BACKBONE, "--runs", *egitim_kosulari(BACKBONE))\nkapi("K2")'),
+                 code('for bb in OMURGALAR:\n'
+                      '    for h in HAYVANLAR:\n'
+                      '        adim(f"f2_{h}_{bb}", "experiments/v2_v9_inject.py", "--primates", h, "--seeds", *S,\n'
+                      '             "--backbone-tag", bb, "--runs", *egitim_kosulari(h, bb))\n'
+                      '        kapi("K2", h, bb)'),
                  md("## 7. F3 — sensör kalibrasyonu"),
-                 code('adim(f"f3_{HAYVAN}_{BACKBONE}", "experiments/v2_v9_sensor.py", "--primates", HAYVAN, "--seeds", *S,\n'
-                      '     "--backbone-tag", BACKBONE, "--runs", *egitim_kosulari(BACKBONE))\nkapi("K3")'),
+                 code('for bb in OMURGALAR:\n'
+                      '    for h in HAYVANLAR:\n'
+                      '        adim(f"f3_{h}_{bb}", "experiments/v2_v9_sensor.py", "--primates", h, "--seeds", *S,\n'
+                      '             "--backbone-tag", bb, "--runs", *egitim_kosulari(h, bb))\n'
+                      '        kapi("K3", h, bb)'),
              ], "K2 ve K3'ü Claude'a getir. Kalan kapının geri dönüşü (K2: G0'da dur, K3: kapısız) sonraki fazlarda "
                 "`v9.fallback: auto` ile kendiliğinden uygulanır; yine de KR ile kayda geçirilir.")
     phase_nb("v9_f4_f5.ipynb", "Spike V9: F4 okuma + F5 entegrasyon (K4, K5, ön kayıt)",
-             "**Ne yapar:** F4 (yalnız `BACKBONE = \"v8\"`): AYAR'da gecikmeli gerçek etiketle bayat NLMS, NLMS-dc "
+             "**Ne yapar:** Her omurga × hayvan için F4: AYAR'da gecikmeli gerçek etiketle bayat NLMS, NLMS-dc "
              "(1–100·η_0), SB ve KF-k taraması (K4). F5: tüm V9 geçişleri (input, sensor, main, cons) + P9 / C9, "
-             "crossday + electrode (K5) ve ön kayıt dosyası. İkinci kol için `BACKBONE = \"v9aug\"` ile yalnız F5'i "
-             "yeniden koş. **Önce:** `v9_f2_f3.ipynb` (ve v9aug için `v9_egitim.ipynb` ayar) bitmiş olmalı.",
+             "crossday + electrode (K5) ve ön kayıt dosyası (`gates/v2_v9_prereg.yaml`). Sonda tüm seçili hayvanlar "
+             "ve omurgalar için tek birleşik tablo üretilir (`v8` vs `v9aug` karşılaştırması dahil). "
+             "**Önce:** `v9_f2_f3.ipynb` bitmiş olmalı.",
              SET_TUNE, [
-                 md("## 6. F4 — okuma (yalnız v8)"),
-                 code('if BACKBONE == "v8":\n'
-                      '    adim(f"f4_{HAYVAN}_{BACKBONE}", "experiments/v2_v9.py", "--phase", "f4", "--protocol", "tune",\n'
-                      '         "--primates", HAYVAN, "--seeds", *S, "--backbone-tag", BACKBONE, "--runs", *egitim_kosulari(BACKBONE))\n'
-                      '    kapi("K4")'),
+                 md("## 6. F4 — okuma"),
+                 code('for bb in OMURGALAR:\n'
+                      '    for h in HAYVANLAR:\n'
+                      '        adim(f"f4_{h}_{bb}", "experiments/v2_v9.py", "--phase", "f4", "--protocol", "tune",\n'
+                      '             "--primates", h, "--seeds", *S, "--backbone-tag", bb, "--runs", *egitim_kosulari(h, bb))\n'
+                      '        kapi("K4", h, bb)'),
                  md("## 7. F5 — entegrasyon"),
-                 code('k = adim(f"f5_{HAYVAN}_{BACKBONE}", "experiments/v2_v9.py", "--phase", "f5", "--protocol", "tune",\n'
-                      '         "--primates", HAYVAN, "--seeds", *S, "--backbone-tag", BACKBONE, "--runs", *egitim_kosulari(BACKBONE))\n'
-                      'kapi("K5" if BACKBONE == "v8" else f"K5_{BACKBONE}")'),
+                 code('f5_klasorler = []\n'
+                      'for bb in OMURGALAR:\n'
+                      '    for h in HAYVANLAR:\n'
+                      '        k = adim(f"f5_{h}_{bb}", "experiments/v2_v9.py", "--phase", "f5", "--protocol", "tune",\n'
+                      '                 "--primates", h, "--seeds", *S, "--backbone-tag", bb, "--runs", *egitim_kosulari(h, bb))\n'
+                      '        if k:\n'
+                      '            f5_klasorler.append(k)\n'
+                      '        kapi("K5", h, bb)'),
                  md("## 8. Tablolar"),
-                 code('kl = sorted(glob.glob(str(ONLINE / "*_v2_v9_f5_tune_val_*")))\n'
-                      'cikis = TABLO / f"f5_{HAYVAN}"\n'
+                 code('kl = f5_klasorler or sorted(glob.glob(str(ONLINE / "*_v2_v9_f5_tune_val_*")))\n'
+                      'etiket = "-".join(HAYVANLAR)\n'
+                      'cikis = TABLO / f"f5_{etiket}"\n'
                       'subprocess.run(["python", "scripts/make_tables_v9.py", "--runs", *kl, "--out", str(cikis),\n'
-                      '                "--title", f"Faz V9 F5 {HAYVAN}"], env=ENV, check=True)\n'
-                      'print((cikis / "table_v9.md").read_text(encoding="utf-8")[:8000])\n'
-                      'pre = GATES / "v2_v9_prereg.yaml"\n'
-                      'print("ön kayıt:", pre, "var" if pre.exists() else "YOK")'),
+                      '                "--title", f"Faz V9 F5 {etiket}"], env=ENV, check=True)\n'
+                      'print((cikis / "table_v9.md").read_text(encoding="utf-8")[:12000])\n'
+                      'for ad_p in ("v2_v9_prereg.yaml", "v2_v9_prereg_v9aug.yaml"):\n'
+                      '    pre = GATES / ad_p\n'
+                      '    print("ön kayıt:", pre, "var" if pre.exists() else "YOK")'),
              ], "K4, K5 ve F5 tablosunu Claude'a getir. Seçimler birlikte değerlendirilip KR'ye işlenmeden ve ön kayıt "
                 "dosyasının hash'i kaydedilmeden `v9_f6_test.ipynb`'ye geçme (test tek seferdir).")
     phase_nb("v9_f6_test.ipynb", "Spike V9: F6 TEST / EK (tek sefer, ön kayıtla)",
              "**Ne yapar:** Ön kayıtlı config'le (`gates/v2_v9_prereg.yaml` → `configs/v2_v9_prereg.yaml`) TEST ya da EK "
-             "oturumlarında rapor seed'leriyle main + P9 / C9 geçişlerini koşar; birincil aile D9 − R5, D9 − G0, "
-             "D9 − P9, D9 − C9 (Holm). Her iki omurga için ayrı koş. **Önce:** F5 kararları KR'ye işlenmiş olmalı.",
+             "oturumlarında rapor seed'leriyle tüm seçili hayvanlar ve omurgalar için main + P9 / C9 geçişlerini koşar; "
+             "birincil aile D9 − R5, D9 − G0, D9 − P9, D9 − C9 (Holm) + omurga karşılaştırması (`v9aug` − `v8`). "
+             "**Önce:** F5 kararları KR'ye işlenmiş ve `v9_egitim.ipynb` `KIP = \"rapor\"` bitmiş olmalı.",
              '''
-HAYVAN = "indy"
-BACKBONE = "v8"                    # v8 | v9aug
+HAYVANLAR = ["indy", "loco"]       # indy, loco — tek hayvan için ör. ["indy"] veya ["loco"]
+OMURGALAR = ["v8", "v9aug"]        # v8 | v9aug
 PROTOKOL = "test"                  # test | ext (EK ayrı tablo)
 DRIVE_KLASOR = "/content/drive/MyDrive/Spike_colab"
-SEEDLER = [0, 1, 2, 3, 4]          # rapor seed'leri (v9aug için v9_egitim KIP = "rapor" gerekli)
+SEEDLER = [0, 1, 2, 3, 4]          # rapor seed'leri (v9_egitim KIP = "rapor" gerekli)
 S = [str(s) for s in SEEDLER]
 ''', [
                  md("## 6. Ön kayıt"),
-                 code('pre = GATES / "v2_v9_prereg.yaml"\nassert pre.exists(), "ön kayıt yok: önce F5"\n'
+                 code('pre = GATES / "v2_v9_prereg.yaml"\n'
+                      'if not pre.exists() and len(OMURGALAR) == 1 and OMURGALAR[0] != "v8":\n'
+                      '    pre = GATES / f"v2_v9_prereg_{OMURGALAR[0]}.yaml"\n'
+                      'assert pre.exists(), f"ön kayıt yok ({pre}): önce F5"\n'
                       'shutil.copy(pre, KOD / "configs" / "v2_v9_prereg.yaml")\n'
-                      'print(pre.read_text(encoding="utf-8").splitlines()[0])'),
+                      'print(pre.name, "|", pre.read_text(encoding="utf-8").splitlines()[0])'),
                  md("## 7. F6"),
-                 code('adim(f"f6_{HAYVAN}_{BACKBONE}_{PROTOKOL}", "experiments/v2_v9.py", "--phase", "f6", "--protocol", PROTOKOL,\n'
-                      '     "--primates", HAYVAN, "--seeds", *S, "--backbone-tag", BACKBONE, "--runs", *egitim_kosulari(BACKBONE),\n'
-                      '     config="configs/v2_v9_prereg.yaml")'),
+                 code('f6_klasorler = []\n'
+                      'for bb in OMURGALAR:\n'
+                      '    for h in HAYVANLAR:\n'
+                      '        k = adim(f"f6_{h}_{bb}_{PROTOKOL}", "experiments/v2_v9.py", "--phase", "f6", "--protocol", PROTOKOL,\n'
+                      '                 "--primates", h, "--seeds", *S, "--backbone-tag", bb, "--runs", *egitim_kosulari(h, bb),\n'
+                      '                 config="configs/v2_v9_prereg.yaml")\n'
+                      '        if k:\n'
+                      '            f6_klasorler.append(k)'),
                  md("## 8. Tablolar"),
-                 code('kl = sorted(glob.glob(str(ONLINE / f"*_v2_v9_f6_{PROTOKOL}_test_*")))\n'
-                      'cikis = TABLO / f"f6_{HAYVAN}_{PROTOKOL}"\n'
+                 code('kl = f6_klasorler or sorted(glob.glob(str(ONLINE / f"*_v2_v9_f6_{PROTOKOL}_test_*")))\n'
+                      'etiket = "-".join(HAYVANLAR)\n'
+                      'cikis = TABLO / f"f6_{etiket}_{PROTOKOL}"\n'
                       'subprocess.run(["python", "scripts/make_tables_v9.py", "--runs", *kl, "--out", str(cikis),\n'
-                      '                "--config", "configs/v2_v9_prereg.yaml", "--title", f"Faz V9 F6 {HAYVAN} {PROTOKOL}"],\n'
+                      '                "--config", "configs/v2_v9_prereg.yaml", "--title", f"Faz V9 F6 {etiket} {PROTOKOL}"],\n'
                       '               env=ENV, check=True)\n'
-                      'print((cikis / "table_v9.md").read_text(encoding="utf-8")[:8000])'),
+                      'print((cikis / "table_v9.md").read_text(encoding="utf-8")[:12000])'),
              ], "Tabloyu ve Drive'ım/Spike_colab/runs_v9_online/ klasörünü bilgisayarına indirip Claude'a "
                 "\"V9 F6 bitti\" de. Sonuçlar birlikte değerlendirildikten sonra dokümanlara işlenir.")
     phase_nb("v9_f7_sim.ipynb", "Spike V9: F7 kapalı döngü simülatörü (K6)",
-             "**Ne yapar:** Day-0'a uydurulmuş Poisson-LDS beyin, üç sentetik kullanıcı (ReFIT uyumlu, PLM, LQG), görsel "
-             "gecikme ve kayma enjeksiyonuyla V9 dekoderini kapalı döngüde sürer; hedef/dk, etiket kalitesi, sensör "
-             "ROC, efference copy'nin değeri ve K6 eğrileri (kazanç, yumuşatma, çevrimdışı / çevrimiçi sıralama).",
+             "**Ne yapar:** Her omurga × hayvan için Day-0'a uydurulmuş Poisson-LDS beyin, üç sentetik kullanıcı "
+             "(ReFIT uyumlu, PLM, LQG), görsel gecikme ve kayma enjeksiyonuyla V9 dekoderini kapalı döngüde sürer; "
+             "hedef/dk, etiket kalitesi, sensör ROC, efference copy'nin değeri ve K6 eğrileri (kazanç, yumuşatma, "
+             "çevrimdışı / çevrimiçi sıralama).",
              SET_TUNE.replace("SEEDLER = [100, 101, 102]", "SEEDLER = [100]"), [
                  md("## 6. F7"),
-                 code('adim(f"f7_{HAYVAN}_{BACKBONE}", "experiments/v2_v9_sim.py", "--primates", HAYVAN, "--seeds", *S,\n'
-                      '     "--backbone-tag", BACKBONE, "--runs", *egitim_kosulari(BACKBONE))\nkapi("K6")'),
+                 code('for bb in OMURGALAR:\n'
+                      '    for h in HAYVANLAR:\n'
+                      '        adim(f"f7_{h}_{bb}", "experiments/v2_v9_sim.py", "--primates", h, "--seeds", *S,\n'
+                      '             "--backbone-tag", bb, "--runs", *egitim_kosulari(h, bb))\n'
+                      '        kapi("K6", h, bb)'),
              ], "K6 raporunu ve `results.json`'u Claude'a getir. K6 kalırsa yalnız açık döngü raporu verilir.")
 
 
