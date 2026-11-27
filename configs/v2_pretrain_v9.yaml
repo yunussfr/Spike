@@ -11,12 +11,15 @@ augment:
   enabled: true
   p_drop: 0.5
   k_max_frac: 0.2
+  p_thin: 0.5                # #14: asimetrik zamansal spike seyreltme (delta = x − z0 üzerinde)
+  keep_min: 0.45             # Day-0 %92 -> geç gün %96.2 sessizlik (~%50 spike kaybı)
+  keep_max: 1.0
   p_gain: 0.5
-  sigma_gain: 0.3            # #14: 0,2 → 0,3 (Sussillo vd. 2016)
-  sigma_bias: 0.2
-  sigma_global: 0.2          # #14: pencere başına küresel kazanç
-  sigma_offset: 0.1          # #14: pencere başına ortak ofset
-  p_swap: 0.2                # #14: kanal takası olasılığı
-  swap_frac: 0.1
+  sigma_gain: 0.3            # #14: sıfır-taban koruyucu log-normal kanal kazancı
+  sigma_bias: 0.0            # sessiz tabanı (z0) korumak için 0
+  sigma_global: 0.2          # #14: pencere başına log-normal küresel kazanç
+  sigma_offset: 0.0          # sessiz tabana sahte DC sızıntı akımı vermemek için 0
+  p_swap: 0.0                # eğitimde kanal takası kapalı (yalnız F2 stres testinde)
+  swap_frac: 0.0
 
 stages: [multiday]

@@ -241,21 +241,37 @@ def test_inject_deterministic_and_localized(world: dict) -> None:
         assert torch.equal(a.x, b.x) and torch.equal(a.x[: va.start + 100], s0.x[: va.start + 100])
     r, _ = inject(s0, "rate_drop", va.start, va.stop, 0, cfg["v9"], 4.0)
     assert float(r.x[va].sum()) < 0.6 * float(s0.x[va].sum())
+    from experiments.v2_v9_inject import inject_sources
+    from src.v2.data import session_roles
+    roles = session_roles(CFG9, "indy")
+    assert inject_sources(roles, 0) == [(roles.day0, None)]
+    assert inject_sources(roles, 2) == [(roles.day0, None), (roles.pre[-2], roles.pre[-2]), (roles.pre[-1], roles.pre[-1])]
 
 
 def test_augment_v9_keys_and_backward_compat() -> None:
     cfg = copy.deepcopy(CFG9)
     cfg["augment"] = {"enabled": True, "p_drop": 0.5, "k_max_frac": 0.2, "p_gain": 0.5, "sigma_gain": 0.2, "sigma_bias": 0.2}
     old = AugSpec.from_config(cfg)
-    assert old.sigma_global == 0.0 and old.p_swap == 0.0
+    assert old.sigma_global == 0.0 and old.p_swap == 0.0 and old.p_thin == 0.0
     x = torch.randn(4, 30, C)
-    z0 = torch.zeros(4, C)
+    z0 = torch.full((4, C), -0.5)
     a = augment_windows(x, z0, old, torch.Generator().manual_seed(0))
-    cfg["augment"].update(sigma_global=0.2, sigma_offset=0.1, p_swap=1.0, swap_frac=0.5)
+    cfg["augment"].update(sigma_global=0.2, sigma_bias=0.0, sigma_offset=0.0, p_swap=0.0, p_thin=0.5, keep_min=0.45, keep_max=1.0)
     new = AugSpec.from_config(cfg)
     b1 = augment_windows(x, z0, new, torch.Generator().manual_seed(0))
     b2 = augment_windows(x, z0, new, torch.Generator().manual_seed(0))
     assert torch.equal(b1, b2) and not torch.equal(a, b1)
+    assert (b1.abs() <= new.clip).all()
+    # 1. Tamamen sessiz girdi (x == z0) verildiğinde (ofset 0 iken) çıktı birebir z0 kalmalı
+    x_silent = z0.unsqueeze(1).expand(4, 30, C).clone()
+    out_silent = augment_windows(x_silent, z0, new, torch.Generator().manual_seed(42))
+    assert torch.equal(out_silent, x_silent)
+    # 2. Log-normal kazanç daima pozitif (x > z0 iken seyreltilmeyen/düşürülmeyen darbeler > z0 kalır)
+    sp_gain_only = AugSpec(True, p_drop=0.0, k_max_frac=0.2, p_gain=1.0, sigma_gain=0.8, sigma_bias=0.0,
+                           clip=3.0, sigma_global=0.4, sigma_offset=0.0, p_swap=0.0, p_thin=0.0)
+    x_pos = z0.unsqueeze(1) + 0.5
+    out_pos = augment_windows(x_pos, z0, sp_gain_only, torch.Generator().manual_seed(7))
+    assert (out_pos > z0.unsqueeze(1)).all() and (out_pos.abs() <= 3.0).all()
 
 
 # --- koşullar ve geri dönüşler ----------------------------------------------------------------------------------------

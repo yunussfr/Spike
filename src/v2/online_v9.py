@@ -257,13 +257,13 @@ class _StreamV9:
         T["dead"] = (T["dz"] >= self.dead_th).float()
         # 1. giriş zinciri
         u = torch.where(self.post > 0, zc.expand(E, C), z.expand(E, C))
-        T["ew_m"], T["ew_v"] = ewma_step(T["ew_m"], T["ew_v"], u, self.lam_ew * self.is_ewma, mt)
+        T["ew_m"], T["ew_v"] = ewma_step(T["ew_m"], T["ew_v"], u, self.lam_ew * self.is_ewma, vt)
         u_ew = ewma_apply(u, T["ew_m"], T["ew_v"], self.m0e, self.v0e, self.ew_eps)
         u_g0, a0, b0 = g0_apply(u, T["g0_m"], T["g0_l"], self.m0e, self.l0e)
         ut = torch.where(self.is_ewma > 0, u_ew, torch.where(self.is_g0 > 0, u_g0, u))
-        T["g0_sum"] = T["g0_sum"] + u * mt
-        T["g0_sq"] = T["g0_sq"] + (u - T["g0_m"]).pow(2) * mt
-        T["g0_n"] = T["g0_n"] + mt
+        T["g0_sum"] = T["g0_sum"] + u * vt
+        T["g0_sq"] = T["g0_sq"] + (u - T["g0_m"]).pow(2) * vt
+        T["g0_n"] = T["g0_n"] + vt
         ut = torch.where(self.cor_on > 0, torch.einsum("eij,ej->ei", T["cor_A"], ut - T["cor_mu"]) + T["cor_mu"], ut)
         T["cor_acc"] = T["cor_acc"] + ut * mt
         a = torch.exp(T["lna"])
@@ -335,10 +335,12 @@ class _StreamV9:
         ok = (T["wm_n"] >= self.wm_step - 0.5).float()
         learn = (T["wm_sn"] >= self.wm_step - 0.5).float()
         y, yid, nblk = T["wm_acc"] / nn_, T["wm_acc_id"] / nn_, T["wm_cnt"]
+        dead_m = T["dead"].unsqueeze(0)                                      # [1, C]
+        miss_m = torch.maximum(T["miss"], dead_m)                            # [E, C] ölü kanal G2 kapalıyken de maskelenir
         hp = self.filt.predict(T["h"])
-        h, e, eps, nll = self.filt.update(hp, y, T["miss"])
+        h, e, eps, nll = self.filt.update(hp, y, miss_m)
         hpi = self.filt.predict(T["hid"])
-        hid, _, _, nll_id = self.filt.update(hpi, yid, T["miss"])
+        hid, _, _, nll_id = self.filt.update(hpi, yid, miss_m)
         okb = ok > 0
         # izleme yolu (koşul 0) → sensör
         lam_hat = self.filt.poisson_rate(hp[:1], self.sp.lam_floor)[0]
@@ -350,11 +352,14 @@ class _StreamV9:
         kvar = T["kl_var"] + lk * learn * ((h - kmu).pow(2) - T["kl_var"])
         gkl = kl_grad(h, kmu, kvar, wm.mu0, self.Sig0inv, self.d0, lk) @ wm.Kf   # [E, C]
         eta_a = sp.eta_a * torch.where(self.g1_gated > 0, T["reg_h_g1"].view(E, 1), torch.ones_like(self.g1_gated))
-        upd = self.g1g * (1.0 - T["miss"])
+        upd = self.g1g * (1.0 - miss_m)
         lna1, b1 = g1_update(T["lna"], T["b"], eps, y - T["b"], wm.r, wm.eps0, self.c0, gkl, eta_a, sp, self.f_logdet,
                              self.f_kl, self.f_anchor, learn, upd)
         lam_g = torch.exp(T["lng"]) * self.filt.poisson_rate(hp, self.sp.lam_floor)
-        lng1 = g1p_update(T["lng"], nblk.expand(E, -1), lam_g, sp, self.f_anchor, learn, self.g1p * (1.0 - T["miss"]))
+        lng1 = g1p_update(T["lng"], nblk.expand(E, -1), lam_g, sp, self.f_anchor, learn, self.g1p * (1.0 - miss_m))
+        lna1 = lna1 * (1.0 - dead_m)
+        b1 = b1 * (1.0 - dead_m)
+        lng1 = lng1 * (1.0 - dead_m)
         # pişmanlık ve valens
         T["rs_ema"] = T["rs_ema"] + sp.lam_reset * learn * ((nll - nll_id) - T["rs_ema"])
         spk = nblk.sum().clamp(min=1.0)
@@ -510,8 +515,8 @@ class _StreamV9:
         """Parça sınırı (graf dışında): SB çözümü ve CORAL yeniden uydurması."""
         S = self.S
         if (c + 1) % self.sb_every == 0 and self.is_sb.any():
-            sol = sb_solve(S["Rzz"], S["Rze"], self.sb_ridge)
-            S["Delta"].copy_(torch.where(self.is_sb.view(-1, 1, 1) > 0, sol, S["Delta"]))
+            idx = torch.nonzero(self.is_sb > 0, as_tuple=False).flatten()
+            S["Delta"][idx] = sb_solve(S["Rzz"][idx], S["Rze"][idx], self.sb_ridge)
         if (c + 1) % self.cor_every == 0 and bool(self.cor_on.any()):
             for e, s in enumerate(self.cor_s):
                 if s < 1.0:

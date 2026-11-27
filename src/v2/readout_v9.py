@@ -139,9 +139,16 @@ def nlms_update(W: torch.Tensor, W_anc: torch.Tensor, err: torch.Tensor, r_old: 
 
 
 def sb_solve(Rzz: torch.Tensor, Rze: torch.Tensor, ridge: float) -> torch.Tensor:
-    """SmoothBatch: Δ = (R_ζζ + ρI)⁻¹ R_ζe. Rzz: [E, k', k'], Rze: [E, k', D] → [E, k', D]"""
-    I = torch.eye(Rzz.shape[1], device=Rzz.device).unsqueeze(0)
-    return torch.linalg.solve(Rzz + ridge * I, Rze)
+    """SmoothBatch: Δ = (R_ζζ + ρI)⁻¹ R_ζe. Rzz: [E, k', k'], Rze: [E, k', D] → [E, k', D]
+
+    CPU float64'te çözülür: CUDA 13.0 MAGMA `magma_sgetrf_batched` bellek hatasını (700) önler ve hassasiyeti artırır.
+    """
+    dev, dt = Rzz.device, Rzz.dtype
+    A = torch.nan_to_num(Rzz.detach().to(device="cpu", dtype=torch.float64), nan=0.0, posinf=0.0, neginf=0.0)
+    b = torch.nan_to_num(Rze.detach().to(device="cpu", dtype=torch.float64), nan=0.0, posinf=0.0, neginf=0.0)
+    I = torch.eye(A.shape[1], dtype=torch.float64).unsqueeze(0)
+    sol = torch.linalg.solve(A + ridge * I, b)
+    return sol.to(device=dev, dtype=dt)
 
 
 def lam_of(tau_s: float, dt_ms: float) -> float:

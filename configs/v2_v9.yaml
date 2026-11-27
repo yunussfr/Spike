@@ -63,8 +63,8 @@ v9:
 
   g0:                        # §12.22 G0
     block_ms: 100.0
-    tau_max_s: 90.0
-    p0_floor: 1.0e-3
+    tau_max_s: 25.0
+    p0_floor: 0.05
     q_window_s: 60.0
     q_jump: 0.05             # Ω tekmesi (G0+Ω)
     ls_floor: 1.0e-3
@@ -80,12 +80,12 @@ v9:
     kl_tau_s: 30.0
     reset_s: 30.0
     reset_tau_s: 10.0
-    valence_reset: true
+    valence_reset: false
 
   g2:                        # §12.22 G2
     tau_s: 10.0
-    u_on: 4.0
-    w_fill: 0.5
+    u_on: 9.0
+    w_fill: 0.2
     lowrank_k: 2
     eta_lr: 1.0e-4
     tau_lr_anc_s: 600.0
@@ -111,19 +111,19 @@ v9:
     theta_up: 1.5
     gamma_up: 2.0
     d_min: 0.5
-    h_loc: 8.0
+    h_loc: 5.0
     p0: {indy: 0.25, loco: 0.2}
     fdr_q: 0.1
-    feat_tau_s: 30.0
+    feat_tau_s: 5.0
     kappa_q: 0.9
     intra_window_s: 60.0
     variants:                # S-HMM özellik altkümeleri; stats: L_c'ye giren CUSUM'lar, features: HMM gözlemi
-      hmm:       {stats: [mean, rate, gain, wm, ident], features: [dense, sparse, bhat, z_bias, latent, heads, dead]}
-      hmm_mean:  {stats: [mean], features: [dense, sparse, z_bias, dead]}
-      hmm_rate:  {stats: [mean, rate], features: [dense, sparse, z_bias, dead]}
-      hmm_gain:  {stats: [mean, rate, gain], features: [dense, sparse, z_bias, dead]}
-      hmm_ident: {stats: [mean, rate, gain, wm, ident], features: [dense, sparse, z_bias, dead]}
-      hmm_dense: {stats: [mean, rate, gain, wm, ident], features: [dense, z_bias, dead]}
+      hmm:       {stats: [mean, rate, gain, wm, ident], features: [dense, sparse, bhat, latent, dead]}
+      hmm_mean:  {stats: [mean], features: [dense, sparse, dead]}
+      hmm_rate:  {stats: [mean, rate], features: [dense, sparse, dead]}
+      hmm_gain:  {stats: [mean, rate, gain], features: [dense, sparse, dead]}
+      hmm_ident: {stats: [mean, rate, gain, wm, ident], features: [dense, sparse, dead]}
+      hmm_dense: {stats: [mean, rate, gain, wm, ident], features: [dense, dead]}
     hmm:
       stay: [0.999, 0.999, 0.95, 0.95]     # öz-geçiş (0, 1, 2a, 2b), karar adımı başına
       p_persist: 0.3                        # geçiciden kalıcıya geçiş payı (2a → 1, 2b → 0) çıkış kütlesinden
@@ -145,8 +145,8 @@ v9:
     latency_p90_s: 15.0
     a_star: {anchor: 0.3, g1: 0.1, g2: 0.3, cons: 0.5}   # F3'te G_m / C_m ile güncellenir (refs'e yazılır)
     w_gate: 0.1
-    calib_max_s: 600.0
-    max_pairs: 12            # günler arası pozitif çift sayısı üst sınırı (deterministik seçim)
+    calib_max_s: 180.0
+    max_pairs: 6             # günler arası pozitif çift sayısı üst sınırı (Day-0 referanslı çiftler)
     inject_pos: [rate_drop, gain_walk, dead]   # enjeksiyon pozitifleri (Day-0 val)
     auroc_margin: 0.05       # K3: AUROC_HMM − AUROC_enerji en az bu kadar
     temper_min: 0.2          # K3: daha küçük τ gerekiyorsa emisyon modeli gözden geçirilir
@@ -201,9 +201,9 @@ v9:
     nis_band: 2.0
     calm_rate: 2.5e-4
 
-  inject:                    # F2 (§12.27); yalnız Day-0 val ve ÖN dilimleri (KR-056)
+  inject:                    # F2 (§12.27); yalnız Day-0 val (pre_days: 0 ile ÖN günü referans çelişkisi önlenir)
     conds: [A, R5, G0, G1, G1g, G2]
-    pre_days: 2              # ÖN günlerinden kaçı kaynak (tarih sırasıyla sondan)
+    pre_days: 0              # 0: yalnız Day-0 val kaynağı (M omurgası ÖN günlerini kendi istatistiğiyle gördüğü için)
     seeds: [0, 1, 2]
     scenarios: [gain_walk, rate_drop, dead, swap, day_boundary, behavior]
     gain_walk: {sigma_per_s: 0.02, offset_per_s: 0.01, max_log_gain: 1.0}

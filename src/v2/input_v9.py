@@ -111,10 +111,10 @@ def g0_block(m: torch.Tensor, l: torch.Tensor, Pm: torch.Tensor, Pl: torch.Tenso
     m1 = m + K * (ybar - m)
     Pm2 = (1.0 - K) * Pm1
     rl = (ref.kurt - 1.0) * ref.F / B
-    obs = torch.log(s.clamp(min=ls_floor)) + 0.5 * rl                        # E[ln s] ≈ ln v − r_ℓ/2 düzeltmesi
     Pl1 = Pl + ref.ql + kick
     Kl = Pl1 / (Pl1 + rl)
-    l1 = l + Kl * (obs - l)
+    v1 = ((1.0 - Kl) * v + Kl * s.clamp(min=ls_floor)).clamp(min=ls_floor)   # [E, C] doğrusal varyans güncellemesi
+    l1 = torch.log(v1)                                                       # [E, C]
     Pl2 = (1.0 - Kl) * Pl1
     a = act > 0
     return (torch.where(a, m1, m), torch.where(a, l1, l), torch.where(a, Pm2, Pm), torch.where(a, Pl2, Pl))
@@ -207,11 +207,14 @@ def lowrank_update(U: torch.Tensor, eps: torch.Tensor, r: torch.Tensor, vz: torc
 # --- CORAL(s) ----------------------------------------------------------------------------------------------------------
 def coral_matrix(S_t: torch.Tensor, S0: torch.Tensor, s: float, eig_floor: float) -> torch.Tensor:
     """A = Σ0^{1/2}·Σ̂^{−1/2}, Σ̂ = s·Σ0 + (1 − s)·Σ_t (Day-0 hedefli büzülme), özdeğer tabanı. [C, C]"""
-    Sh = s * S0 + (1.0 - s) * S_t
+    dev, dt = S_t.device, S_t.dtype
+    S0c = torch.nan_to_num(S0.detach().to(device="cpu", dtype=torch.float64), nan=0.0, posinf=0.0, neginf=0.0)
+    Stc = torch.nan_to_num(S_t.detach().to(device="cpu", dtype=torch.float64), nan=0.0, posinf=0.0, neginf=0.0)
+    Sh = s * S0c + (1.0 - s) * Stc
 
     def mpow(M: torch.Tensor, p: float) -> torch.Tensor:
         w, V = torch.linalg.eigh(0.5 * (M + M.T))
         w = w.clamp(min=eig_floor * float(w.max().clamp(min=1e-12)))
         return (V * w.pow(p)) @ V.T
 
-    return mpow(S0, 0.5) @ mpow(Sh, -0.5)
+    return (mpow(S0c, 0.5) @ mpow(Sh, -0.5)).to(device=dev, dtype=dt)

@@ -120,8 +120,10 @@ def main() -> None:
                 neg_seqs.append(feats(refd[n], prs[n], n80, tr.stop))
             va = s0.split("val")
             neg_seqs.append(feats(refs, prs[r.day0], va.start, va.stop))
-            pairs = [(ref_d, d) for ref_d, d in itertools.permutations(days, 2)]
-            pairs = sorted(pairs, key=lambda t: (t[0] != r.day0, abs(ss.gap(t[0]) - ss.gap(t[1]))))[: int(sc["max_pairs"])]
+            pairs = [(r.day0, d) for d in days if d != r.day0] + [
+                (ref_d, d) for ref_d, d in itertools.permutations(r.pre, 2) if abs(ss.gap(ref_d) - ss.gap(d)) >= 7
+            ]
+            pairs = pairs[: int(sc["max_pairs"])]
             pos_seqs: list[torch.Tensor] = []
             for ref_d, d in pairs:                                           # günler arası pozitifler
                 tr = prs[d].session.split("train")
@@ -157,10 +159,11 @@ def main() -> None:
                            "latency_p90_s": float(np.percentile(lat, 90)) if lat else float("nan"),
                            "n_neg": int(neg.shape[0]), "n_pos": int(pos.shape[0])}
             refs.hmm = {k: v.to(device) for k, v in hmm.items()}
-            # karar ilgisi ve a*_m (AYAR + Day-0 val)
+            # karar ilgisi ve a*_m (AYAR + Day-0 val; pencereler oturumlar boyunca birleştirilir)
             codes = ["A", "R5", "G0", "G1", "G2"]
             conds = conds_for(cfg, codes, primate)
             au_h, au_b, gains, costs = [], [], {"g1": [], "g2": []}, {"g1": [], "g2": []}
+            pool_h, pool_b, pool_lab = [], [], []
             for n in [r.day0] + list(r.tune):
                 pr = prs[r.day0] if n == r.day0 else ss.prep(n)
                 sl = pr.session.split("val")
@@ -169,26 +172,38 @@ def main() -> None:
                                    sensors=["hmm", "boc_ar1"])
                 rows += rr
                 r2 = {x["cond"]: x["r2"] for x in rr}
+                y = (pr.y[sl] * pr.y_sd + pr.y_mu).cpu()
+                wv = ms(cfg, 1000.0 * float(sc["roll_window_s"]))
+                stp = v9["chunk_steps"]
+                pa = (res.pred[0] * pr.y_sd + pr.y_mu).cpu()
+                p5 = (res.pred[1] * pr.y_sd + pr.y_mu).cpu()
+                pg0 = (res.pred[2] * pr.y_sd + pr.y_mu).cpu()
+                st, rA = rolling_r2(pa, y, wv, stp)
+                _, r5 = rolling_r2(p5, y, wv, stp)
+                _, rg0 = rolling_r2(pg0, y, wv, stp)
+                lab = np.zeros_like(rA) if n == r.day0 else (np.maximum(r5, rg0) - rA > 0).astype(float)
+                burn_dec = int(round((sl.start - max(0, sl.start - ms(cfg, v9["burnin_ms"]))) / stp))
+                sens = res.dec["sens"].cpu()                                 # [n_karar, V, 4]
+                idx = np.minimum(burn_dec + (st + wv) // stp, sens.shape[0] - 1)
+                sh = sens[idx, 0, 0].numpy()
+                sb = sens[idx, 1, 0].numpy()
+                pool_h.append(sh)
+                pool_b.append(sb)
+                pool_lab.append(lab)
                 if n == r.day0:
                     costs["g1"].append(r2["G0"] - r2["G1"])
                     costs["g2"].append(r2["G1"] - r2["G2"])
                     continue
                 gains["g1"].append(r2["G1"] - r2["G0"])
                 gains["g2"].append(r2["G2"] - r2["G1"])
-                y = (pr.y[sl] * pr.y_sd + pr.y_mu).cpu()
-                wv = ms(cfg, 1000.0 * float(sc["roll_window_s"]))
-                stp = v9["chunk_steps"]
-                pa = (res.pred[0] * pr.y_sd + pr.y_mu).cpu()
-                p5 = (res.pred[1] * pr.y_sd + pr.y_mu).cpu()
-                st, rA = rolling_r2(pa, y, wv, stp)
-                _, r5 = rolling_r2(p5, y, wv, stp)
-                lab = (r5 - rA > 0).astype(float)
-                burn_dec = int(round((sl.start - max(0, sl.start - ms(cfg, v9["burnin_ms"]))) / stp))
-                sens = res.dec["sens"].cpu()                                 # [n_karar, V, 4]
-                idx = np.minimum(burn_dec + (st + wv) // stp, sens.shape[0] - 1)
-                au_h.append(auroc(sens[idx, 0, 0].numpy(), lab))
-                au_b.append(auroc(sens[idx, 1, 0].numpy(), lab))
+                au_h.append(auroc(sh, lab))
+                au_b.append(auroc(sb, lab))
                 del pr
+            if pool_lab:
+                all_lab = np.concatenate(pool_lab)
+                if (all_lab > 0).any() and (all_lab <= 0).any():
+                    au_h = [auroc(np.concatenate(pool_h), all_lab)]
+                    au_b = [auroc(np.concatenate(pool_b), all_lab)]
             a_star = dict(refs.a_star)
             for k in ("g1", "g2"):
                 a_star[k] = bayes_threshold(float(np.mean(gains[k])) if gains[k] else 0.0,

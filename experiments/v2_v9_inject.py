@@ -30,6 +30,12 @@ from src.v2.inject import inject  # noqa: E402
 DRIFT = ("gain_walk", "rate_drop", "dead", "swap", "day_boundary")
 
 
+def inject_sources(roles: Any, pre_days: int) -> list[tuple[str, str | None]]:
+    """Enjeksiyon kaynak oturumları: daima Day-0 + pre_days > 0 ise son pre_days ÖN oturumu."""
+    n_pre = int(pre_days)
+    return [(roles.day0, None)] + ([(n, n) for n in roles.pre[-n_pre:]] if n_pre > 0 else [])
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--config", required=True)
@@ -53,7 +59,7 @@ def main() -> None:
     for primate in a.primates or list(cfg["primates"]):
         ss = Sessions(cfg, primate, device)
         r = ss.roles
-        sources = [(r.day0, None)] + [(n, n) for n in r.pre[-int(ic["pre_days"]):]]
+        sources = inject_sources(r, ic["pre_days"])
         s0 = ss.session(r.day0)
         C, D = s0.D_in, s0.y.shape[1]
         for seed in seeds:

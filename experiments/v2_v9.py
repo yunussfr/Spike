@@ -48,7 +48,15 @@ def f4_passes(cfg: dict[str, Any]) -> list[tuple[str, list[str], dict[str, Any]]
 
 def main_passes(cfg: dict[str, Any], names: list[str] | None) -> list[tuple[str, list[str], dict[str, Any]]]:
     ps = cfg["v9"]["passes"]
-    return [(n, list(ps[n]), {}) for n in (names or list(ps))]
+    if names is not None:
+        return [(n, list(ps[n]), {}) for n in names]
+    # F5 optimizasyonu: aynı sensör ayarını paylaşan main + input + cons tekrarsız tek GPU geçişinde birleşir
+    merged = list(dict.fromkeys(list(ps["main"]) + list(ps["input"]) + list(ps["cons"])))
+    out = [("main", merged, {})]
+    for n in ps:
+        if n not in ("main", "input", "cons"):
+            out.append((n, list(ps[n]), {}))
+    return out
 
 
 def day_k_mean(rows: list[dict[str, Any]], cond: str, primate: str) -> float:
@@ -141,6 +149,10 @@ def main() -> None:
                     pr = ss.prep(n, s)
                     it = ss.intent(pr)
                     for pname, codes, over in passes:
+                        if sc == "electrode" and pname != "main":
+                            continue                                         # elektrot kaybı yalnız ana geçişte
+                        if sc == "electrode" and a.phase == "f5" and a.passes is None:
+                            codes = list(cfg["v9"]["passes"]["main"])
                         cfg_p = apply_overrides(copy.deepcopy(cfg), [f"{k}={v}" for k, v in over.items()]) if over else cfg
                         conds = conds_for(cfg_p, codes, primate)
                         meta = {**base, "scenario": sc, "pass": pname}

@@ -154,9 +154,11 @@ def shrink_cov(cov: torch.Tensor, s: float) -> torch.Tensor:
 def fit_hmm(neg: torch.Tensor, pos: torch.Tensor, cfg9: dict[str, Any], temper: float) -> HMMParams:
     """Kalibrasyon (F3): negatif (durum 0) ve pozitif (durum 1) özellikler → ortak kovaryanslı Gauss emisyonlar."""
     h = cfg9["sensor"]["hmm"]
-    mu0, mu1 = neg.double().mean(0), pos.double().mean(0)
-    rc = torch.cat([neg.double() - mu0, pos.double() - mu1])
-    cov = shrink_cov(rc.T @ rc / max(1, rc.shape[0] - 2), float(h["shrink"]))
+    mu0 = neg.double().mean(0)
+    rc0 = neg.double() - mu0
+    cov = shrink_cov(rc0.T @ rc0 / max(1, rc0.shape[0] - 1), float(h["shrink"]))
+    sd0 = cov.diagonal().clamp(min=1e-6).sqrt()
+    mu1 = torch.maximum(pos.double().mean(0), mu0 + 1.5 * sd0)
     return HMMParams(mu0.float(), mu1.float(), cov.float(), temper, "calibrated")
 
 
@@ -230,15 +232,9 @@ class SensorBank:
 
     def reset_state(self) -> None:
         sp = self.sp
-        fir = sp.h_loc / 2.0                                                 # FIR (Lucas & Saccucci): h/2 nat
-        k = self.ref.kappa
-        for t, sc in ((self.S, 2.0 * k), (self.Zs, 2.0 * k), (self.R, 2.0 * k)):
-            t.copy_((fir / sc.clamp(min=1e-6)).expand_as(t))
-        self.P.fill_(fir)
-        self.V.fill_(fir)
-        for t in (self.L, self.cnt, self.lam_wm, self.loo, self.nwm, self.xn, self.nst, self.dv, self.vb, self.ub,
-                  self.fdr, self.feat, self.featv, self.dead, self.xi, self.lagL, self.started, self.out, self.hb,
-                  self._stats):
+        for t in (self.S, self.P, self.V, self.Zs, self.R, self.L, self.cnt, self.lam_wm, self.loo, self.nwm, self.xn,
+                  self.nst, self.dv, self.vb, self.ub, self.fdr, self.feat, self.featv, self.dead, self.xi, self.lagL,
+                  self.started, self.out, self.hb, self._stats):
             t.zero_()
         self.dm.copy_(self.ref.zm0)
         self.dv.copy_(self.ref.zv0)
@@ -350,7 +346,10 @@ class SensorBank:
     # --- karar (L3) --------------------------------------------------------------------------------------------------
     def _loglik(self, name: str, o: torch.Tensor) -> torch.Tensor:
         mus, P, ld, f, _ = self.emis[name]
-        d = o.unsqueeze(0) - mus                                             # [4, f]
+        # Monoton olabilirlik oranı: o <= mu0 durum 0'da ceza almaz; o >= mu1 durum 1'de ceza almaz
+        d0 = (o - mus[0]).clamp(min=0.0)                                     # [f]
+        d1 = (o - mus[1]).clamp(max=0.0)                                     # [f]
+        d = torch.stack([d0, d1, d1, d0])                                    # [4, f]
         q = ((d @ P) * d).sum(1)
         c = -0.5 * (ld + f * math.log(2 * math.pi))
         sc = self.sp.outlier_scale
@@ -434,7 +433,10 @@ def hmm_replay(feat: torch.Tensor, hp: HMMParams, fidx: list[int], sp: SensorSpe
     sc, e = sp.outlier_scale, sp.outlier_eps
     fd = feat.cpu().double()
     for j in range(fd.shape[0]):
-        d = fd[j, ix].unsqueeze(0) - mus
+        o = fd[j, ix]
+        d0 = (o - mus[0]).clamp(min=0.0)
+        d1 = (o - mus[1]).clamp(max=0.0)
+        d = torch.stack([d0, d1, d1, d0])
         q = ((d @ P) * d).sum(1)
         ll = torch.logaddexp(math.log(1 - e) + c - 0.5 * q, math.log(e) + c - f * math.log(sc) - 0.5 * q / sc ** 2)
         new = t * ll + torch.logsumexp(loga.unsqueeze(1) + logA, 0)

@@ -445,7 +445,7 @@ def test_augment_disabled_identity_and_drop() -> None:
     assert torch.equal(out.transpose(1, 2)[keep], x.transpose(1, 2)[keep])  # dokunulmayan kanallar aynı
     a = augment_windows(x, z0, AugSpec(True, 0.5, 0.3, 0.5, 0.2, 0.2, 3.0), torch.Generator().manual_seed(7))
     b = augment_windows(x, z0, AugSpec(True, 0.5, 0.3, 0.5, 0.2, 0.2, 3.0), torch.Generator().manual_seed(7))
-    assert torch.equal(a, b) and (a.abs() < 3.0).all()
+    assert torch.equal(a, b) and (a.abs() <= 3.0).all()
 
 
 def test_block_and_bin_means() -> None:
