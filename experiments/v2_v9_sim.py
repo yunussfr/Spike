@@ -29,7 +29,44 @@ from src.utils.logging import RunLogger  # noqa: E402
 from src.v2.intent import refit_direction  # noqa: E402
 from src.v2.metrics import r2_neurobench  # noqa: E402
 from src.v2.sim import SimSpec, efference_value, fit_brain, gain_walk_fn, rate_drop_fn, simulate  # noqa: E402
+from src.v2.stream_spec_v9 import parse_cond  # noqa: E402
 from src.v2.wm import WMSpec  # noqa: E402
+
+
+def _sim_conds(cfg: dict[str, Any], codes: list[str], primate: str) -> list[Any]:
+    if cfg["v9"]["sim"].get("fallback", "auto") == "none":
+        out = [parse_cond(c, cfg) for c in codes]
+        return out if out[0].name == "A" else [parse_cond("A", cfg)] + out
+    return conds_for(cfg, codes, primate)
+
+
+def _sim_table_md(rows: list[dict[str, Any]], primate: str) -> str:
+    main = [r for r in rows if r.get("primate") == primate and "drive" in r]
+    eff = [r for r in rows if r.get("primate") == primate and r.get("kind") == "efference"]
+    lines = [f"# Faz V9 F7 Kapalı Döngü Özeti — {primate}", ""]
+    if main:
+        lines += ["## Kayma × Sürücü (hedef/dk, edinme süresi, ReFIT kalitesi, sensör AUROC)", "",
+                  "| Kayma | Sürücü | hedef/dk | edinme s | ReFIT R² | sensör AUROC | ‖Δ_s‖ (BF) | Dom |",
+                  "|---|---|---|---|---|---|---|---|"]
+        drifts = list(dict.fromkeys(r["drift"] for r in main))
+        drives = list(dict.fromkeys(r["drive"] for r in main))
+        for dr in drifts:
+            for dv in drives:
+                rs = [r for r in main if r["drift"] == dr and r["drive"] == dv]
+                if not rs:
+                    continue
+                m = lambda k: float(np.nanmean([x[k] for x in rs if k in x])) if any(k in x for x in rs) else float("nan")  # noqa: E731
+                fmt = lambda v, d=2: f"{v:.{d}f}" if np.isfinite(v) else "—"  # noqa: E731
+                lines.append(f"| {dr} | {dv} | {fmt(m('hits_per_min'))} | {fmt(m('acq_s'))} | "
+                             f"{fmt(m('refit_label_r2'), 3)} | {fmt(m('sensor_auroc'), 3)} | "
+                             f"{fmt(m('ds_norm'))} | {fmt(m('dom'), 3)} |")
+        lines.append("")
+    if eff:
+        lines += ["## Efference Copy (WM ileri tahmin fp-bps)", "",
+                  f"- girdisiz: {np.mean([e['no_efference'] for e in eff]):.4f} | "
+                  f"efference: {np.mean([e['efference'] for e in eff]):.4f} | "
+                  f"kazanç: {np.mean([e['gain_bps'] for e in eff]):+.4f} bps", ""]
+    return "\n".join(lines)
 
 
 def main() -> None:
@@ -64,8 +101,9 @@ def main() -> None:
             tr, va = s0.split("train"), s0.split("val")
             brain = fit_brain(refs.wm, pr0.z[tr], pr0.counts[tr], pr0.y[tr], refs.sensor.J, float(v9["wm"]["glm_l2"]),
                               int(v9["wm"]["glm_iters"]))
-            conds = conds_for(cfg, list(sc["conds"]), primate)
+            conds = _sim_conds(cfg, list(sc["conds"]), primate)
             names = [c.name for c in conds]
+            mon_name = next((n_ for n_ in ("SimD9", "D9") if n_ in names), names[-1])
             ss_ = int(sc["seeds"][0]) + 1000 * seed
             ic = v9["inject"]
             drifts = {"none": None,
@@ -80,18 +118,23 @@ def main() -> None:
                         for drive in sc["drives"]:
                             if drive not in names:
                                 continue
+                            di = names.index(drive)
                             out = simulate(m, refs, brain, cfg, primate, conds, user, sp, ss_, pr0.y_mu, pr0.y_sd,
-                                           drive=names.index(drive), drift=dr, drift_fn=drifts[dr])
+                                           drive=di, drift=dr, drift_fn=drifts[dr])
                             I = out["intent"]
+                            ex = out.get("extra", {})
                             row = {"primate": primate, "seed": seed, "user": user, "vis_ms": float(vis), "drift": dr,
                                    "drive": drive, "hits_per_min": out["hits_per_min"], "acq_s": out["acq_s"],
+                                   "delta_norm": float(ex["delta_norm"][di]) if "delta_norm" in ex else 0.0,
+                                   "ds_norm": float(ex["ds_norm"][di]) if "ds_norm" in ex else 0.0,
+                                   "dom": float(ex["dom"][di]) if "dom" in ex else 1.0,
                                    **{f"r2_{n}": r2_neurobench(out["pred"][:, e], I) for e, n in enumerate(names)}}
                             spd = out["pred"][:, 0].norm(dim=1, keepdim=True)
                             dd = refit_direction(out["cursor"], out["target"], float(cfg["refit"]["damp_radius_mm"]),
                                                  float(cfg["refit"]["on_target_mm"]), float(cfg["refit"]["eps"]))
                             row["refit_label_r2"] = r2_neurobench(spd * dd, I)
-                            if "D9" in names:
-                                a_ton = out["sig"][:, names.index("D9"), 0]
+                            if mon_name in names:
+                                a_ton = out["sig"][:, names.index(mon_name), 0]
                                 if dr == "none":
                                     neg_a = a_ton
                                 elif neg_a is not None:
@@ -148,6 +191,9 @@ def main() -> None:
                         "offline_smooth_r2": o.tolist(), "gain_interior": interior(g),
                         "smooth_interior": interior(s_), "offline_online_reversal": rev,
                         "fallback": None if passed else "yalnız açık döngü raporu"})
+        md = _sim_table_md(rows, primate)
+        (logger.dir / f"sim_table_{primate}.md").write_text(md + "\n", encoding="utf-8")
+        print("\n" + md)
     logger.save_json("results.json", rows)
     print(f"koşu klasörü: {logger.dir}")
 

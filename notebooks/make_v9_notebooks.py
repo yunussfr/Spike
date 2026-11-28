@@ -353,40 +353,43 @@ def main() -> None:
                       '        kapi("K3", h, bb)'),
              ], "K2 ve K3'ü Claude'a getir. Kalan kapının geri dönüşü (K2: G0'da dur, K3: kapısız) sonraki fazlarda "
                 "`v9.fallback: auto` ile kendiliğinden uygulanır; yine de KR ile kayda geçirilir.")
+    SET_F45 = SET_TUNE + 'F5_PASSES = ["main"]               # ["main"]: bug düzeltmesi sonrası hızlı F5 yenileme; None: tüm geçişler\n'
     phase_nb("v9_f4_f5.ipynb", "Spike V9: F4 okuma + F5 entegrasyon (K4, K5, ön kayıt)",
              "**Ne yapar:** Her omurga × hayvan için F4: AYAR'da gecikmeli gerçek etiketle bayat NLMS, NLMS-dc "
-             "(1–100·η_0), SB ve KF-k taraması (K4). F5: tüm V9 geçişleri (input, sensor, main, cons) + P9 / C9, "
-             "crossday + electrode (K5) ve ön kayıt dosyası (`gates/v2_v9_prereg.yaml`). Sonda tüm seçili hayvanlar "
-             "ve omurgalar için tek birleşik tablo üretilir (`v8` vs `v9aug` karşılaştırması dahil). "
+             "(1–100·η_0), SB ve KF-k taraması (K4; daha önce bittiyse `[atla]`). F5 (`f5r`): `P9/C9` fallback ve "
+             "`G0L/D9L` `c_phi` düzeltmeleriyle entegrasyon (K5) ve temiz ön kayıt (`gates/v2_v9_prereg.yaml`). "
+             "Sonda tüm seçili hayvanlar ve omurgalar için birleşik tablo üretilir. "
              "**Önce:** `v9_f2_f3.ipynb` bitmiş olmalı.",
-             SET_TUNE, [
+             SET_F45, [
                  md("## 6. F4 — okuma"),
                  code('for bb in OMURGALAR:\n'
                       '    for h in HAYVANLAR:\n'
                       '        adim(f"f4_{h}_{bb}", "experiments/v2_v9.py", "--phase", "f4", "--protocol", "tune",\n'
                       '             "--primates", h, "--seeds", *S, "--backbone-tag", bb, "--runs", *egitim_kosulari(h, bb))\n'
                       '        kapi("K4", h, bb)'),
-                 md("## 7. F5 — entegrasyon"),
+                 md("## 7. F5 — entegrasyon (düzeltilmiş)"),
                  code('f5_klasorler = []\n'
+                      'ek_pass = ["--passes", *F5_PASSES] if F5_PASSES else []\n'
                       'for bb in OMURGALAR:\n'
                       '    for h in HAYVANLAR:\n'
-                      '        k = adim(f"f5_{h}_{bb}", "experiments/v2_v9.py", "--phase", "f5", "--protocol", "tune",\n'
-                      '                 "--primates", h, "--seeds", *S, "--backbone-tag", bb, "--runs", *egitim_kosulari(h, bb))\n'
+                      '        k = adim(f"f5r_{h}_{bb}", "experiments/v2_v9.py", "--phase", "f5", "--protocol", "tune",\n'
+                      '                 "--primates", h, "--seeds", *S, "--backbone-tag", bb, *ek_pass,\n'
+                      '                 "--runs", *egitim_kosulari(h, bb))\n'
                       '        if k:\n'
                       '            f5_klasorler.append(k)\n'
                       '        kapi("K5", h, bb)'),
                  md("## 8. Tablolar"),
-                 code('kl = f5_klasorler or sorted(glob.glob(str(ONLINE / "*_v2_v9_f5_tune_val_*")))\n'
+                 code('kl = f5_klasorler or sorted(glob.glob(str(ONLINE / "*_v2_v9_f5_tune_val_*")))[-len(HAYVANLAR) * len(OMURGALAR):]\n'
                       'etiket = "-".join(HAYVANLAR)\n'
-                      'cikis = TABLO / f"f5_{etiket}"\n'
+                      'cikis = TABLO / f"f5r_{etiket}"\n'
                       'subprocess.run(["python", "scripts/make_tables_v9.py", "--runs", *kl, "--out", str(cikis),\n'
-                      '                "--title", f"Faz V9 F5 {etiket}"], env=ENV, check=True)\n'
+                      '                "--title", f"Faz V9 F5 (düzeltilmiş) {etiket}"], env=ENV, check=True)\n'
                       'print((cikis / "table_v9.md").read_text(encoding="utf-8")[:12000])\n'
                       'for ad_p in ("v2_v9_prereg.yaml", "v2_v9_prereg_v9aug.yaml"):\n'
                       '    pre = GATES / ad_p\n'
                       '    print("ön kayıt:", pre, "var" if pre.exists() else "YOK")'),
-             ], "K4, K5 ve F5 tablosunu Claude'a getir. Seçimler birlikte değerlendirilip KR'ye işlenmeden ve ön kayıt "
-                "dosyasının hash'i kaydedilmeden `v9_f6_test.ipynb`'ye geçme (test tek seferdir).")
+             ], "K4, K5 ve F5r tablosunu Claude'a getir. Ön kayıt dosyasının hash'i doğrulandıktan sonra "
+                "`v9_egitim.ipynb` (`KIP = \"rapor\"`) ve `v9_f6_test.ipynb`'ye geç (test tek seferdir).")
     phase_nb("v9_f6_test.ipynb", "Spike V9: F6 TEST / EK (tek sefer, ön kayıtla)",
              "**Ne yapar:** Ön kayıtlı config'le (`gates/v2_v9_prereg.yaml` → `configs/v2_v9_prereg.yaml`) TEST ya da EK "
              "oturumlarında rapor seed'leriyle tüm seçili hayvanlar ve omurgalar için main + P9 / C9 geçişlerini koşar; "
@@ -426,19 +429,52 @@ S = [str(s) for s in SEEDLER]
                       'print((cikis / "table_v9.md").read_text(encoding="utf-8")[:12000])'),
              ], "Tabloyu ve Drive'ım/Spike_colab/runs_v9_online/ klasörünü bilgisayarına indirip Claude'a "
                 "\"V9 F6 bitti\" de. Sonuçlar birlikte değerlendirildikten sonra dokümanlara işlenir.")
-    phase_nb("v9_f7_sim.ipynb", "Spike V9: F7 kapalı döngü simülatörü (K6)",
-             "**Ne yapar:** Her omurga × hayvan için Day-0'a uydurulmuş Poisson-LDS beyin, üç sentetik kullanıcı "
-             "(ReFIT uyumlu, PLM, LQG), görsel gecikme ve kayma enjeksiyonuyla V9 dekoderini kapalı döngüde sürer; "
-             "hedef/dk, etiket kalitesi, sensör ROC, efference copy'nin değeri ve K6 eğrileri (kazanç, yumuşatma, "
-             "çevrimdışı / çevrimiçi sıralama).",
-             SET_TUNE.replace("SEEDLER = [100, 101, 102]", "SEEDLER = [100]"), [
-                 md("## 6. F7"),
-                 code('for bb in OMURGALAR:\n'
-                      '    for h in HAYVANLAR:\n'
-                      '        adim(f"f7_{h}_{bb}", "experiments/v2_v9_sim.py", "--primates", h, "--seeds", *S,\n'
-                      '             "--backbone-tag", bb, "--runs", *egitim_kosulari(h, bb))\n'
-                      '        kapi("K6", h, bb)'),
-             ], "K6 raporunu ve `results.json`'u Claude'a getir. K6 kalırsa yalnız açık döngü raporu verilir.")
+    SET_F7 = '''
+HAYVANLAR = ["indy", "loco"]       # indy, loco — tek hayvan için ör. ["indy"] veya ["loco"]
+OMURGALAR = ["v8"]                 # v8 önerilen (hızlı); ["v8", "v9aug"] ile ikisi de
+BF_STRES = True                    # Bölüm 2a: uzun-ufuk çok-rejimli BF konsolidasyon + hmm_mean stres testi
+F7_SIM = True                      # Bölüm 2b: F7 kapalı döngü simülatörü (ReFIT, efference copy, Dom, K6)
+DRIVE_KLASOR = "/content/drive/MyDrive/Spike_colab"
+SEEDLER_BF = [100, 101, 102]       # BF stres testi (AYAR + Day-0 val; test yok)
+SEEDLER_SIM = [100]                # F7 kapalı döngü simülatörü
+DUMAN = False                      # True: tek seed, çıktı /content/duman_v9 (karar için kullanılmaz)
+if DUMAN:
+    SEEDLER_BF = SEEDLER_BF[:1]
+    SEEDLER_SIM = SEEDLER_SIM[:1]
+S_BF = [str(s) for s in SEEDLER_BF]
+S_SIM = [str(s) for s in SEEDLER_SIM]
+'''
+    phase_nb("v9_f7_sim.ipynb", "Spike V9 — Bölüm 2: BF Konsolidasyon Stres Testi + F7 Kapalı Döngü Simülatörü (K6)",
+             "**Ne yapar:** İki tamamlayıcı özgün deneyi (TEST verisine dokunmadan, KV6 uyumlu) koşar:\n"
+             "- **Bölüm 2a (`BF_STRES`):** `hmm_mean` sensör + düzeltilmiş `G0 + KF` üstünde uzun-ufuklu (5 dk) çok-rejimli "
+             "senaryolar (`false_calm`, `true_return`, `abrupt_drop`) ile `BFNone` vs `BFCalm` vs `BF` vs `BFDom`.\n"
+             "- **Bölüm 2b (`F7_SIM`):** Day-0'a uydurulmuş Poisson-LDS beyin, üç sentetik kullanıcı (ReFIT, PLM, LQG), "
+             "görsel gecikme ve kayma enjeksiyonuyla kapalı döngü (`A`, `SimD9`, `SimD9L`, `SimD9R`); hedef/dk, "
+             "ReFIT kalitesi, sensör AUROC, `Dom`, `BF`, efference copy ve K6 eğrileri.",
+             SET_F7, [
+                 md("## 6. Bölüm 2a — Uzun-ufuk BF konsolidasyon & `hmm_mean` stres testi"),
+                 code('if BF_STRES:\n'
+                      '    for bb in OMURGALAR:\n'
+                      '        for h in HAYVANLAR:\n'
+                      '            k = adim(f"bf_stress_{h}_{bb}", "experiments/v2_v9_bf_stress.py", "--primates", h,\n'
+                      '                     "--seeds", *S_BF, "--backbone-tag", bb, "--runs", *egitim_kosulari(h, bb))\n'
+                      '            kapi("BF_stress", h, bb)\n'
+                      '            if k:\n'
+                      '                tab = pathlib.Path(k) / f"bf_stress_{h}.md"\n'
+                      '                if tab.exists():\n'
+                      '                    print(tab.read_text(encoding="utf-8"))'),
+                 md("## 7. Bölüm 2b — F7 kapalı döngü simülatörü (K6)"),
+                 code('if F7_SIM:\n'
+                      '    for bb in OMURGALAR:\n'
+                      '        for h in HAYVANLAR:\n'
+                      '            k = adim(f"f7_{h}_{bb}", "experiments/v2_v9_sim.py", "--primates", h, "--seeds", *S_SIM,\n'
+                      '                     "--backbone-tag", bb, "--runs", *egitim_kosulari(h, bb))\n'
+                      '            kapi("K6", h, bb)\n'
+                      '            if k:\n'
+                      '                tab = pathlib.Path(k) / f"sim_table_{h}.md"\n'
+                      '                if tab.exists():\n'
+                      '                    print(tab.read_text(encoding="utf-8"))'),
+             ], "`BF_stress` ve `K6` raporlarını (ve özet tabloları) Claude'a getir. K6 kalırsa yalnız açık döngü raporu verilir.")
 
 
 if __name__ == "__main__":

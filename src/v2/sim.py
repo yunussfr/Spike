@@ -209,9 +209,15 @@ def simulate(model: V2Model, refs: V9Refs, brain: Brain, cfg: dict[str, Any], pr
     P = torch.stack(preds)                                                   # [n, E, D]
     I = torch.stack(intents)
     minutes = n_steps * sp.dt_ms / 60000.0
+    S = st.S
+    extra = {
+        "delta_norm": S["Delta"].flatten(1).norm(dim=1).detach().cpu(),      # [E]
+        "ds_norm": S["Ds"].flatten(1).norm(dim=1).detach().cpu(),            # [E]
+        "dom": S["dom"].detach().cpu(),                                      # [E]
+    }
     return {"hits_per_min": hits / minutes, "acq_s": float(torch.tensor(acq_times).mean()) if acq_times else float("nan"),
             "pred": P, "intent": I, "cursor": torch.stack(curs), "target": torch.stack(tgts), "user": user_kind,
-            "counts": torch.stack(cnts), "z": torch.stack(zs), "sig": torch.stack(sigs),
+            "counts": torch.stack(cnts), "z": torch.stack(zs), "sig": torch.stack(sigs), "extra": extra,
             "drift": drift, "gain": gain, "smooth_ms": smooth_ms, "drive": conds[drive].name, "onset": onset}
 
 

@@ -158,6 +158,7 @@ class _StreamV9:
         self.lam_nis = lam_of(float(rc["nis_tau_s"]), dt)
         self.r_true, self.r_refit, self.wolf_c = float(rc["r_true"]), float(rc["r_refit"]), float(rc["wolf_c"])
         self.c_phi, self.p0 = float(rc["c_phi"]), float(rc["p0"])
+        self.q_phi_max = float(rc.get("q_phi_max", 1.0e-4))
         self.nis_hi, self.adapt, self.scale_max = float(rc["nis_hi"]), float(rc["adapt_rate"]), float(rc["scale_max"])
         self.nlms_anchor, self.nlms_eps = float(rc["nlms_anchor"]), float(rc["nlms_eps"])
         self.lam_sb = 1.0 - math.exp(-math.log(2.0) * dt / (1000.0 * float(rc["sb_halflife_s"])))
@@ -279,7 +280,7 @@ class _StreamV9:
             kick = (T["reg_kick_g0"].view(E, 1) * self.g0_om) * T["kick_g0p"].view(E, 1)
             m1, l1, Pm1, Pl1 = g0_block(T["g0_m"], T["g0_l"], T["g0_Pm"], T["g0_Pl"], T["g0_sum"] / nn_, T["g0_sq"] / nn_,
                                         self.g0ref, self.g0B, kick, self.ls_floor, full)
-            T["dphi"] = T["dphi"] + ((m1 - T["g0_m"]).pow(2) + (l1 - T["g0_l"]).pow(2)).sum(1) * self.is_g0.view(E)
+            T["dphi"] = T["dphi"] + ((m1 - T["g0_m"]).pow(2) + (l1 - T["g0_l"]).pow(2)).mean(1) * self.is_g0.view(E)
             T["g0_m"], T["g0_l"], T["g0_Pm"], T["g0_Pl"] = m1, l1, Pm1, Pl1
             T["kick_g0p"] = T["kick_g0p"] * (1.0 - full)
             bm = T["cor_acc"] / nn_                                          # CORAL: blok ortalamalarının EMA momentleri
@@ -378,7 +379,7 @@ class _StreamV9:
         T["rs_cnt"] = T["rs_cnt"] * (1.0 - do.view(E))
         T["n_reset"] = T["n_reset"] + do.view(E)
         T["dom_prev"] = T["dom"]
-        T["dphi"] = T["dphi"] + ((lna1 - T["lna"]).pow(2) + (b1 - T["b"]).pow(2) + (lng1 - T["lng"]).pow(2)).sum(1)
+        T["dphi"] = T["dphi"] + ((lna1 - T["lna"]).pow(2) + (b1 - T["b"]).pow(2) + (lng1 - T["lng"]).pow(2)).mean(1)
         T["lna"], T["b"], T["lng"] = lna1, b1, lng1
         T["kl_mu"], T["kl_var"] = kmu, kvar
         # G2
@@ -460,7 +461,7 @@ class _StreamV9:
         A = T["reg_A"]
         calm_a = 1.0 - self.calm_rate * (1.0 - A) * self.reg_on
         a_ou = torch.where(self.cons_calm > 0, calm_a, T["reg_a_ou"]) * mt + (1.0 - mt)
-        Qt = (T["reg_Q"] * T["qs"] + self.c_phi * T["dphi"]) * mt
+        Qt = (T["reg_Q"] * T["qs"] + (self.c_phi * T["dphi"]).clamp(max=self.q_phi_max)) * mt
         kick = T["reg_kick_ro"] * T["kick_rop"] * mt
         tgt = torch.where(self.cons_bf.view(E, 1, 1) > 0, T["Ds"], torch.zeros_like(T["Ds"]))
         D1, P1 = kf_time(T["Delta"], T["P"], a_ou, Qt, kick, tgt)

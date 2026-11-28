@@ -374,3 +374,51 @@ def test_stream_graph_matches_eager(world: dict) -> None:
     b = stream_v9(m, pr, sl.start, sl.stop, conds, refs, cfg, "indy", graph=True)
     assert torch.allclose(a.pred, b.pred, atol=1e-4, rtol=1e-4)
     assert torch.allclose(a.dec["sig"], b.dec["sig"], atol=1e-5)
+
+
+def test_g0l_c_phi_bounded_and_p9_fallback_consistent(world: dict, tmp_path: Path) -> None:
+    """Bug düzeltmesi doğrulaması: G0L büyük kaymada patlamaz; P9/C9 tabanı D9 ile aynı geri dönüşü alır."""
+    from src.v2.online_v9 import stream_v9
+    from experiments.v9_common import conds_for
+    cfg = copy.deepcopy(world["cfg"])
+    pr = world["prk"]
+    sl = pr.session.split("val")
+    conds = [parse_cond(c, cfg) for c in ("A", "R5L", "G0L", "BF", "BFCalm", "SimD9", "SimD9L")]
+    res = stream_v9(world["m"], pr, sl.start, sl.stop, conds, world["refs"], cfg, "indy", graph=False)
+    assert torch.isfinite(res.pred).all()
+    assert float(res.extra["delta_norm"][2]) < 50.0                          # G0L patlamaz (eski c_phi: 40–232)
+    # K2/K3 kaldığında conds_for("D9") ile matched tabanı birebir aynı fallback'i almalı
+    gd = tmp_path / "gates"
+    gd.mkdir()
+    for k in ("K2", "K3"):
+        (gd / f"{k}_indy.json").write_text('{"pass": false}', encoding="utf-8")
+    cfg["v9"]["gates_dir"] = str(gd)
+    d9_fb = conds_for(cfg, ["D9"], "indy")[-1]
+    assert d9_fb.g1 == "none" and not d9_fb.regulators and d9_fb.cons == "none"
+    p9_fb = matched(d9_fb, "P9", const=torch.zeros(4))
+    assert p9_fb.g1 == d9_fb.g1 and p9_fb.regulators == d9_fb.regulators
+
+
+def test_bf_stress_concat_and_sim_extra(world: dict) -> None:
+    """Bölüm 2: _concat_sessions, BF stres koşulları ve sim.simulate extra sözlüğü."""
+    from experiments.v2_v9_bf_stress import _concat_sessions, _make_conds, summarize_md
+    from src.v2.sim import SimSpec, fit_brain, simulate
+    s0, sk = world["s0"], world["prk"].session
+    cat, cut, ntot = _concat_sessions("k->0", sk, slice(0, 1000), s0, slice(0, 500))
+    assert cut == 1000 and ntot == 1500 and cat.x.shape[0] == 1500
+    cs = _make_conds(world["cfg"], ["A", "BFNone", "BFCalm", "BF"], 0.5)
+    assert cs[0].false_calm < 0 and all(c.false_calm == 0.5 for c in cs[1:])
+    cfg = copy.deepcopy(world["cfg"])
+    cfg["v9"]["sim"]["seconds"] = 2.0
+    pr0 = world["pr0"]
+    tr = s0.split("train")
+    brain = fit_brain(world["refs"].wm, pr0.z[tr], pr0.counts[tr], pr0.y[tr], world["refs"].sensor.J, 1e-2, 5)
+    sim_conds = [parse_cond(c, cfg) for c in ("A", "SimD9", "SimD9L", "SimD9R")]
+    out = simulate(world["m"], world["refs"], brain, cfg, "indy", sim_conds, "plm",
+                   SimSpec.make(cfg, seconds=2.0), 0, pr0.y_mu, pr0.y_sd, drive=2)
+    assert set(out["extra"]) == {"delta_norm", "ds_norm", "dom"}
+    assert out["extra"]["delta_norm"].shape == (len(sim_conds),)
+    md = summarize_md([{"primate": "indy", "scenario": "false_calm", "cond": "BF", "r2": 0.5,
+                        "r2_pre": 0.55, "r2_post": 0.52, "drop": 0.03, "delta_norm": 1.0,
+                        "ds_norm": 0.2, "a_ton_mean": 0.8}], "indy")
+    assert "BF" in md and "false_calm" in md

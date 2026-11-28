@@ -186,7 +186,7 @@ def main() -> None:
                         continue
                     allv = torch.cat([sg[act > 0] for _, (sg, act) in seqs])
                     const = allv.mean(0) if allv.numel() else torch.zeros(4)
-                    base_c = parse_cond(src, cfg)
+                    base_c = conds_for(cfg, [src], primate)[-1]
                     for (n, sc, sl, t_drop, chans, it, base) in jobs:
                         key = (src, f"{sc}:{n}")
                         if key not in d9_sig:
@@ -231,7 +231,9 @@ def main() -> None:
             passed = bool(d9 >= r5 - eps and d9 > c9 and d9 > p9)
             write_gate(cfg, "K5" if a.backbone_tag == "v8" else f"K5_{a.backbone_tag}", primate, passed, {"D9": d9, "R5": r5, "P9": p9, "C9": c9, "D9_gt_R5_frac": cons,
                                                    "G0": day_k_mean(rows, "G0", primate), "G1": day_k_mean(rows, "G1", primate),
-                                                   "D9L": day_k_mean(rows, "D9L", primate)})
+                                                   "D9L": day_k_mean(rows, "D9L", primate),
+                                                   "G0L": day_k_mean(rows, "G0L", primate),
+                                                   "R5L": day_k_mean(rows, "R5L", primate)})
     logger.save_json("results.json", rows)
     if a.phase == "f5":                                                      # ön kayıt: F6 yalnız bu dosyayla
         pre = copy.deepcopy(cfg)

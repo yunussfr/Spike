@@ -114,6 +114,8 @@ def main() -> None:
     shutil.copy(pre, out / "v2_v9_prereg.yaml")
     run(py + ["experiments/v2_v9.py", "--config", str(out / "v2_v9_prereg.yaml"), "--phase", "f6", "--protocol", "test",
               "--primates", "indy", "--seeds", "100"] + R, log)
+    run(py + ["experiments/v2_v9_bf_stress.py", "--config", cfg9, "--primates", "indy", "--seeds", "100"] + R + s
+        + ["v9.bf_stress.max_s=6.0", "v9.bf_stress.return_dayk_s=3.0", "v9.bf_stress.return_day0_s=3.0"], log)
     run(py + ["experiments/v2_v9_sim.py", "--config", cfg9, "--primates", "indy", "--seeds", "100"] + R + s, log)
     f5 = sorted((out / "runs").glob("*_f5_*"))[-1]
     run(py + ["scripts/make_tables_v9.py", "--runs", str(f5), "--config", cfg9, "--out", str(out / "tables"),

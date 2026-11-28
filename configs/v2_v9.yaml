@@ -164,7 +164,8 @@ v9:
     q_calm: 1.0e-7
     q_drift: 1.0e-5
     q_jump: 1.0e-3
-    c_phi: 1.0e-3
+    c_phi: 1.0e-5            # kanal ortalamalı Δφ ölçeği (q_drift bandında; tavan q_phi_max)
+    q_phi_max: 1.0e-4
     p0: 1.0e-4
     r_true: 0.5
     r_refit: 2.0
@@ -261,22 +262,40 @@ v9:
     ConsNone: {input: g0, g1: gauss, sensor: hmm, regulators: true, readout: kf, label: delay, cons: none, false_calm: 0.5}
     ConsCalm: {input: g0, g1: gauss, sensor: hmm, regulators: true, readout: kf, label: delay, cons: calm, false_calm: 0.5}
     ConsBF: {input: g0, g1: gauss, sensor: hmm, regulators: true, readout: kf, label: delay, cons: bf, false_calm: 0.5}
+    # Bölüm 2 (BF stres testi & kapalı döngü): G1'siz, hmm_mean sensörlü temiz G0 + KF çekirdeği
+    BFNone: {input: g0, sensor: hmm_mean, regulators: true, readout: kf, label: delay, cons: none}
+    BFCalm: {input: g0, sensor: hmm_mean, regulators: true, readout: kf, label: delay, cons: calm}
+    BF: {input: g0, sensor: hmm_mean, regulators: true, readout: kf, label: delay, cons: bf}
+    BFDom: {input: g0, sensor: hmm_mean, regulators: true, readout: kf, label: delay, cons: bf, dom: true}
+    SimD9: {input: g0, g0_omega: true, sensor: hmm_mean, regulators: true, readout: kf, label: none, cons: bf, dom: true}
+    SimD9L: {input: g0, g0_omega: true, sensor: hmm_mean, regulators: true, readout: kf, label: delay, cons: bf, dom: true}
+    SimD9R: {input: g0, g0_omega: true, sensor: hmm_mean, regulators: true, readout: kf, label: refit, cons: bf, dom: true}
 
   passes:                    # aynı akışta birlikte koşan koşullar (ilk koşul daima A: sensörün izleme yolu)
     input: [A, R5, R60, R120, R5x, G0, G0x, G0O, G0C9, G0C7, G0C5, G1, G1g, G1-logdet, G1-KL, G1-reset, G1-anc, G1P,
             G2, G2LR, H]
     sensor: [A, D9, D9@boc_ar1, D9@boc_wmz, D9@hmm_mean, D9@hmm_rate, D9@hmm_gain, D9@hmm_ident, D9@hmm_dense]
-    main: [A, R5, G0, G1, D9, D9L, D9R, R5L, G0L, KF, NLMSdc, SB]
+    main: [A, R5, G0, G1, D9, D9L, R5L, G0L, KF, NLMSdc, SB]
     cons: [A, ConsNone, ConsCalm, ConsBF]
   primary: [[D9, R5], [D9, G0], [D9, P9], [D9, C9]]
   secondary: [[G1, G0], [G0, R5], [KF, NLMSdc], [ConsBF, ConsNone], [D9, D9@boc_wmz]]
 
-  sim:                       # F7 (§12.28)
+  bf_stress:                 # Bölüm 2a: uzun-ufuk / çok-rejimli BF konsolidasyon + hmm_mean stres testi (yalnız AYAR/Day-0)
+    conds: [A, G0, G0L, BFNone, BFCalm, BF, BFDom]
+    max_s: 300.0             # oturum başına en çok 5 dk (val 60-90 s'den 4-5× uzun; test verisi yok)
+    false_calm_frac: 0.5     # yanlış sakinlik: dilimin yarısından sonra A_ton = Ω = 0
+    return_dayk_s: 150.0     # true_return: 150 s Day-k → 150 s Day-0 val (gerçek geri dönüş)
+    return_day0_s: 150.0
+    abrupt_drop_frac: 0.25   # abrupt_drop: %25'te oran düşüşü (×0,44), %65'te yanlış sakinlik
+    abrupt_calm_frac: 0.65
+
+  sim:                       # F7 (§12.28); kapalı döngüde G1'siz temiz G0 + KF + BF + Dom + hmm_mean (fallback yok)
     seconds: 120.0
     curve_seconds: 60.0      # K6 eğrileri (koşu başına)
     offline_seconds: 60.0    # açık döngü (çevrimdışı R²)
-    conds: [A, D9, D9L, D9R]
-    drives: [A, D9L]
+    conds: [A, SimD9, SimD9L, SimD9R]
+    drives: [A, SimD9L, SimD9R]
+    fallback: none           # kapalı döngüde BF / Dom / hmm_mean / ReFIT-dik'i K2/K3'ten bağımsız sına
     curve_user: plm
     seeds: [0, 1, 2]
     users: [refit, plm, lqg]
