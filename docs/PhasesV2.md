@@ -242,11 +242,11 @@ Kurallar:
 
 ---
 
-## Faz V9 — Donuk dünya modeli öğretmenli giriş uyumu, CUSUM → HMM sensör, gecikme telafili Kalman okuma (KR-054–KR-056)  ⏳ Kod hazır, Colab koşuları bekliyor (2026-11-21; testler 187/187, sentetik duman F0–F7 uçtan uca)
+## Faz V9 — Donuk dünya modeli öğretmenli giriş uyumu, CUSUM → HMM sensör, gecikme telafili Kalman okuma (KR-054–KR-058)  ⏳ F0–F4 ve ilk F5 tamam, F5r doğrulaması sürüyor (2026-11-29)
 
 **Hedef:** Etiketsiz, kanal-yerel giriş plastisitesi (G0 / G1 / G2, donuk Beyincik-WM öğretmenli) ve kalibre sensörle (CUSUM → HMM, eylem başına Bayes kapıları) kapılanan okuma uyumu, günler arası kaymada ve elektrot kaybında R5 / G0'ı, eşlenmiş sabit regülatörleri (P9) ve karıştırılmış regülatörleri (C9) geçiyor mu? Çıta R5 (V8 AYAR Day-k Indy 0,543 / Loco 0,261). Kaynak `docs/spike_v9_mimari.md`; kurallar ARCHITECTURE.md §12.2 (V9 maddeleri), §12.22–§12.28; plan `docs/PlanV9.md`.
 
-**Omurga:** M kolu (`multiday`, `finetune: full`). F0–F4 V8 M checkpoint'leriyle; #14 augmentation'lı yeni M (`configs/v2_pretrain_v9.yaml`) paralel eğitilir; F5'te iki omurga.
+**Omurga:** M kolu (`multiday`, `finetune: full`). F0–F4 V8 M checkpoint'leriyle; #14 augmentation'lı yeni M (`configs/v2_pretrain_v9.yaml`) paralel eğitilir; F5'te iki omurga. F5 sonucuyla F6 omurga planı: **Indy `v8` + `v9aug`, Loco yalnız `v8`** (KR-058).
 
 **Roller:** V8 ile aynı; Indy AYAR + `indy_20160927_04`, `indy_20161011_03`, `indy_20161206_02` (KR-055) → 6 oturum. Loco AYAR 3.
 
@@ -261,7 +261,15 @@ Kurallar:
 | F4 Okuma | NLMS-dc → KF (k taraması), Q / R ayrımı, yanlış sakinlik enjeksiyonuyla BF | K4: 3·η_0 üstünde kararlı, KF ≥ NLMS-dc − ε_eq | NLMS-dc ile devam |
 | F5 Entegrasyon | Genişletilmiş AYAR (Indy 6, Loco 3), iki omurga; tüm seçimler `configs/v2_v9_prereg.yaml`'a dondurulur | K5: D9 ≥ R5 ve D9, C9 ile P9'dan iyi mi; yön tutarlılığı | hangi bileşen kapıyı geçtiyse o raporlanır |
 | F6 TEST | Tek koşu, rapor seed'leri 0–4, TEST + EK ayrı tablo; oturum birimi, Holm | rapor | — |
-| F7 V9-sim | Kapalı döngü simülatörü (sentetik kullanıcı, Poisson LDS kodlayıcı-beyin, kayma enjeksiyonu, efference copy) | K6: bilinen kapalı döngü olgularını yeniden üretme | yalnız açık döngü raporu |
+| F7 V9-sim (+ BF stres) | Bölüm 2a: 5 dk çok rejimli BF + `hmm_mean` stres testi (`experiments/v2_v9_bf_stress.py`, yalnız Day-0 val + AYAR). Bölüm 2b: kapalı döngü simülatörü (`fallback: none`, `SimD9*`) | K6: bilinen kapalı döngü olgularını yeniden üretme | yalnız açık döngü raporu |
+
+> **Sonuç (2026-11-28/29, F0–F5r AYAR, KR-057, KR-058):**
+> - **K0:** Indy GEÇTİ (`balance_D −0,567`, `ln_mean_z2 −0,278` — enerji körlüğü doğrulandı); Loco KALDI (`ln_mean_z2 +1,434`).
+> - **K1 (Beyincik-WM):** Indy GEÇTİ (`em`, `q = 20`, 20 ms: `SS_100 +0,280`, `fp-bps +0,144`, `co-bps +0,204`); Loco KALDI (`fp-bps −0,034`) → `FB1 (fa)`.
+> - **K2 (Enjeksiyon):** Indy ve Loco KALDI (`G0` Indy'de `R5`'i belirgin geçti: bedel `−0,001` vs `+0,007`, kurtarma `0,460` vs `0,335`; ancak `G1/G2` `G0`'ı geçemedi, Loco'da `G1` çöktü) → geri dönüş: **`G0`'da dur**.
+> - **K3 (Sensör):** Indy'de AUROC `0,358 → 0,940` sıçradı ama gecikme yüksek (`43/60 s`; yalın `hmm_mean` `17,5–20 s`, 3/3 `fa_ok`); Loco gecikme `0 s` ama enerji AUROC'u zaten `0,938` → geri dönüş: **kapısız (`G0` hep açık, BF yok)**.
+> - **K4 (Okuma):** **4/4 GEÇTİ** — bayat NLMS 10×–30×'te patladı, `NLMS-dc` kararlı, alt-uzay `KF` her koşulda `NLMS-dc`'yi geçti (`k = 16 → 128` monoton artış).
+> - **F5 & F5r:** Etiketsiz `G0 > R5` (`v8`'de 9/9 oturum, `p_Holm = 0,0156`). `#14` (`v9aug`) Indy'de büyük sıçrama (`A 0,344 → 0,493`, `G0 0,490 → 0,560`, `R5L 0,586 → 0,616`), Loco'da zararlı (`A 0,224 → −0,033`) → F6 planı **Indy `v8 + v9aug`, Loco `v8`**. İki hata (`P9/C9` geri dönüş uyumsuzluğu, `G0L/D9L` `c_phi` patlaması) düzeltildi (`5627ec8`); `f5r_indy_v8` doğrulandı (**`G0L = D9L = 0,598` > `R5L = 0,586`**, `D9 = G0 = P9 = C9 = 0,490`). Açık döngü `D9R` çıkarıldı; `BF / Dom / ReFIT` Bölüm 2'ye (`v2_v9_bf_stress.py` + F7 `SimD9*`) taşındı. Kalanlar: `f5r` (`Indy v9aug`, `Loco v8`) → rapor eğitimi (seed 0–4) → F6 TEST + EK → Bölüm 2.
 
 **Ablasyon kodları:** ARCHITECTURE.md §12.27. **Birincil aile (Holm):** D9 − R5, D9 − G0, D9 − P9, D9 − C9. **İkincil:** G1 − G0, G0 − R5, KF − NLMS-dc, BF − yok (yanlış sakinlik), S-HMM − S-BOC(wm_z).
 

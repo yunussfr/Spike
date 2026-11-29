@@ -2,8 +2,44 @@
 
 Her gün sonunda güncellenir. En yeni gün en üstte.
 
-**Şu an:** Faz V9 kodu hazır (KR-054–KR-056); Colab koşuları (F0 → F7) bekliyor. V8 AYAR çıtası R5 Day-k Indy 0,543 / Loco 0,261. V0–V6 tamam (KR-048); V7 / V8 günlükleri bu dosyada yok (sonuçlar Decision.md ve V9 dokümanında).
-**Açık kararlar:** V9 — kapı sonuçları (K0–K6) ve geri dönüşler, a*_m (F3), ön kayıt dosyasının hash'i (F5 sonu). Dryad ertelendi (KR-053). Loco KV7 ihlali raporlanıyor.
+**Şu an:** Faz V9 F0–F4 ve ilk F5 tamamlandı (KR-057), iki F5 hatası (`P9/C9` geri dönüşü, `c_phi` patlaması) düzeltildi ve Bölüm 2 (BF stres testi + F7) eklendi (KR-058). `f5r_indy_v8` doğrulandı (`G0L = 0,598 > R5L = 0,586`; `D9 = G0 = 0,490 > R5 = 0,479` 6/6 oturum). Colab'da kalan `f5r` (`Indy v9aug`, `Loco v8`), rapor eğitimi (seed 0–4), F6 TEST + EK ve Bölüm 2 bekliyor.
+**Açık kararlar:** Kalan `f5r` bitince kesin `configs/v2_v9_prereg.yaml` hash kaydı (F6 öncesi); Bölüm 2 sonuçlarına göre K6 yorumu. Dryad ertelendi (KR-053). Loco KV7 ihlali raporlanıyor.
+
+---
+
+## 2026-11-28/29 — Faz V9 F0–F5 sonuçları, hata düzeltmeleri, çıkarımlar ve Bölüm 2 (KR-057, KR-058)
+
+**Yaptıklarım**
+- [x] Drive (`Spike_colab`) üzerindeki tüm V9 F0–F5 çıktıları (K0–K5 JSON'ları, `table_v9.md`, `rows.json`, `f3_*.json`, loglar) indirildi ve analiz edildi.
+- [x] **Kapı özetleri (AYAR, seed 100–102):**
+  - `K0`: Indy GEÇTİ (`balance_D = −0,567`, `ln_mean_z2 = −0,278` — enerji körlüğü doğrulandı); Loco KALDI (`ln_mean_z2 = +1,434`, enerji zaten büyük).
+  - `K1` (Beyincik-WM): Indy GEÇTİ (`em`, `q = 20`, 20 ms: `SS_100 +0,280`, `fp-bps +0,144`, `co-bps +0,204`); Loco KALDI (`fp-bps −0,034`) → `FB1 (fa)`.
+  - `K2` (Enjeksiyon): Indy'de **`G0`** mükemmel (Day-0 bedeli `−0,001` vs `R5 +0,007`; kurtarma `0,460` vs `R5 0,335`), ancak `G1/G2` `G0`'ı geçemedi (`0,436/0,456`); Loco'da `G1` çöktü → her iki hayvanda geri dönüş **`G0`'da dur**.
+  - `K3` (Sensör): Indy'de **AUROC `0,358 → 0,940`** sıçradı ama gecikme yüksek (`43/60 s`; alt bulgu: yalın `hmm_mean` `17,5–20 s`, 3/3 `fa_ok`, bileşen ekledikçe yavaşlıyor); Loco'da gecikme `0 s` ama enerji AUROC'u zaten `0,938` → geri dönüş **kapısız (`G0` hep açık, BF yok)**.
+  - `K4` (Okuma): **4/4 GEÇTİ**. Bayat NLMS 10×–30×'te patladı, `NLMS-dc` 30×'e kadar kararlı, alt-uzay `KF` her koşulda `NLMS-dc`'yi geçti ve `k = 16 → 128` monoton arttı.
+- [x] **İlk F5 bulguları ve bilimsel çıkarımlar (KR-057):**
+  - Etiketsiz `G0 > R5` (`v8`'de **9/9 oturum**, `p_Holm = 0,0156`); etiketli `R5L` rekor (`Indy@v8 0,586`, `Indy@v9aug 0,616`, `Loco@v8 0,393`).
+  - `#14` (`v9aug`) Indy'de büyük sıçrama (`A 0,344 → 0,493`, `G0 0,490 → 0,560`, `R5L 0,586 → 0,616`), **Loco'da zararlı** (`A 0,224 → −0,033`).
+  - `CORAL`, `R60/R120`, `H`, `SB` (80 s yığın val'dan uzun) katkısız; açık döngü `D9R` çöktü.
+  - Biyolojik/istatistiksel sentez: elektrot/ölçüm kaymasında hızlı normalizasyon (`G0`) baskın; 60–90 s tek rejimli açık döngü `val` dilimleri çok parametreli yavaş uyumu ve BF konsolidasyonunu (`vs = 120 s` EMA) desteklemiyor.
+- [x] **İki hata düzeltildi ve Bölüm 2 yazıldı (commit `5627ec8`, `spike_kod.zip` Drive'da güncellendi):**
+  - `experiments/v2_v9.py`: `P9/C9` geri dönüş uyumsuzluğu giderildi (`conds_for` ile `D9` aynı geri dönüş zincirinde); `K5` JSON'a `G0L/R5L` eklendi.
+  - `src/v2/online_v9.py`, `configs/v2_v9.yaml`: `G0L/D9L` `c_phi` kovaryans patlaması düzeltildi (`dphi.mean(1)`, `c_phi: 1e-5`, `q_phi_max: 1e-4`); açık döngü `D9R` `passes.main`'den çıkarıldı.
+  - `experiments/v2_v9_bf_stress.py` (yeni): Bölüm 2a — 5 dk çok rejimli `BF` + `hmm_mean` stres testi (`false_calm`, `true_return`, `abrupt_drop`; KV6 uyumlu, yalnız Day-0 val + AYAR).
+  - `src/v2/sim.py`, `experiments/v2_v9_sim.py`: Bölüm 2b — F7 kapalı döngüde `fallback: none`, temiz `G0` tabanlı `SimD9 / SimD9L / SimD9R`, `extra` izleme ve `sim_table_<primat>.md`.
+- [x] **Colab defterleri `PLAN` döngüsüne alındı (commit `92bf533`):** `notebooks/make_v9_notebooks.py` ile hayvan başına omurga planı (`Indy: [v8, v9aug]`, `Loco: [v8]`; F7'de `[v8]`) otomatik döngüye bağlandı.
+
+**Sonuçlar (hata düzeltmesi sonrası doğrulama)**
+- `f5r_indy_v8` **TAMAMLANDI (2026-11-28 21:40):** **`G0L = D9L = 0,598` > `R5L = 0,586`** (eskisi `0,140`!), **`D9 = G0 = P9 = C9 = 0,490`** (`D9 > R5 = 0,479`, 6/6 oturum). İlk `v2_v9_prereg.yaml` üretildi (`sha256: 72ef6212…`).
+- Kısmi `f5r_loco_v8` (seed 100): `G0L` `−0,738 → 0,484` ve `−3,081 → 0,394` (`R5L`'yi geçti), `0,081 → 0,271` (`R5L 0,277`).
+- Kesintiler: `f5r_indy_v9aug` Drive FUSE kopmasıyla (`FileNotFoundError`), `f5r_loco_v8` seed 100'de, `v9_egitim` `v8` Indy seed 0 epoch 29/100'de (`val_r2 = 0,793`) kesildi (`_bitti/` kaldığı yerden devam eder).
+
+**Etkisi**
+- V9'un güçlü çekirdeği netleşti: etiketsiz `G0`, gecikme telafili alt-uzay `KF` + `G0L`, Indy'de `#14` augmentation; K1–K3 geri dönüşleri ve `v9aug` Loco asimetrisi dürüst biçimde raporlanabilir hale geldi.
+- Bölüm 2 (`BF` uzun ufuk stres testi + F7 kapalı döngü) test sızıntısı olmadan `BF / Dom / ReFIT / efference copy` mekanizmalarını kendi doğal rejimlerinde sınayacak.
+
+**Açık**
+- Colab: kalan `f5r` (`Indy v9aug`, `Loco v8`) → rapor eğitimi (`seed 0–4`, `Indy: v8+v9aug`, `Loco: v8`) → kesin `v2_v9_prereg.yaml` hash kaydı → F6 TEST + EK → Bölüm 2 (`v9_f7_sim.ipynb`).
 
 ---
 
