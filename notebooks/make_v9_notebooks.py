@@ -104,7 +104,7 @@ def egitim_kosulari(hayvan, backbone):
     return k
 
 
-def adim(anahtar, betik, *args, config="configs/v2_v9.yaml", ortak=True, deneme_sayisi=2):
+def adim(anahtar, betik, *args, config="configs/v2_v9.yaml", ortak=True, ek_set=(), deneme_sayisi=2):
     """Bir faz betiğini koşar; bitince _bitti/<anahtar> işareti (yeniden 'Tümünü çalıştır' biteni atlar)."""
     isaret = ISARET / anahtar
     if isaret.exists():
@@ -113,8 +113,9 @@ def adim(anahtar, betik, *args, config="configs/v2_v9.yaml", ortak=True, deneme_
         return kayit if kayit and pathlib.Path(kayit).exists() else None
     for deneme in range(1, deneme_sayisi + 1):
         cmd = ["python", betik, "--config", config, *args]
-        if ortak:
-            cmd += ["--set", *ORTAK]
+        tum_set = [*(ORTAK if ortak else []), *ek_set]
+        if tum_set:
+            cmd += ["--set", *tum_set]
         log = ONLINE / f"log_{anahtar}_{deneme}.txt"
         t0 = time.time()
         with open(log, "w", encoding="utf-8") as f:
@@ -495,6 +496,124 @@ S_SIM = [str(s) for s in SEEDLER_SIM]
                       '                if tab.exists():\n'
                       '                    print(tab.read_text(encoding="utf-8"))'),
              ], "`BF_stress` ve `K6` raporlarını (ve özet tabloları) Claude'a getir. K6 kalırsa yalnız açık döngü raporu verilir.")
+    SET_TESHIS = '''
+PLAN = {                           # tek tıkla hepsi sırayla; yalnız Indy için "loco" satırını yorum yapabilirsin
+    "indy": ["v8"],
+    "loco": ["v8"],
+}
+ASAMA_1_KF_TESHIS = True           # 1. HMM/NIS–KF geri besleme, tr(P) şişmesi, duty cycle, Δ_s zehirlenmesi + çözümler
+ASAMA_2_SIM_KALIB = True           # 2. Seçenek B sanal beyin kalibrasyonu, spike istatistikleri, 10 s açık + kapalı döngü
+ASAMA_3_F7_TAM    = True           # 3. Aşama 1 + 2 çıktılarıyla otomatik tam F7 kapalı döngü (sıfır elle değişiklik)
+DRIVE_KLASOR = "/content/drive/MyDrive/Spike_colab"
+SEEDLER_TESHIS = [100]             # hızlı teşhis: [100]; tam 3 seed doğrulama: [100, 101, 102]
+SEEDLER_SIM    = [100]
+MAX_OTURUM_KF  = 0                 # 0: tüm AYAR oturumları (Indy 6, Loco 3); >0: hızlı altküme
+DUMAN = False                      # True: ~2-3 dk uçtan uca duman (çıktı /content/duman_v9, Drive kirlenmez)
+if DUMAN:
+    SEEDLER_TESHIS = SEEDLER_TESHIS[:1]
+    SEEDLER_SIM = SEEDLER_SIM[:1]
+    MAX_OTURUM_KF = 1
+S_T = [str(s) for s in SEEDLER_TESHIS]
+S_S = [str(s) for s in SEEDLER_SIM]
+'''
+    phase_nb(
+        "v9_teshis_ve_bolum2.ipynb",
+        "Spike V9 — Tek Defterde Yapısal Teşhis (KF/HMM/BF) + Seçenek B Simülatör Kalibrasyonu + F7",
+        "**Ne yapar (elle düzenlemeden tek tıkla — Tümünü çalıştır):**\n"
+        "Ayrıntılı hipotez ve deney tasarımı `docs/V9_Bolum2_Teshis_ve_Kalibrasyon.md` dosyasındadır. Üç aşama sırayla "
+        "koşar ve önceki aşamaların en iyi kalibre çıktılarını otomatik devralır (TEST verisine dokunulmaz, KV6 uyumlu):\n"
+        "1. **Aşama 1 (`v2_v9_kf_diagnose.py`):** 7 varyantta (`q_drift` 1e-5/1e-6/1e-7, çıpa sönümleme `damp_rate`, "
+        "PSD-koruyucu `p_max` kovaryans tavanı ve `qs_decay`) `‖Δ_t‖₂`, `tr(P_t)`, `qs(t)`, HMM görev döngüsü, "
+        "`true_return` sakinleşme süresi ve `‖Δ_s‖₂` zehirlenme eğrilerini ölçer + `kf_best_<primat>.json` üretir.\n"
+        "2. **Aşama 2 (`v2_v9_sim_calibrate.py`):** Eski beyin vs **Seçenek B** (`h_{k+1} = A_h h_k + B_h u_k + w`) "
+        "adaylarını gerçek Day-0 val spike istatistiklerine (ortalama hız, Fano 20/100 ms, kanal kovaryansı, özilinti — "
+        "*inverse-crime korumalı*) göre kalibre eder; 10 s açık döngü donuk SNN R² + yapay gecikme taraması ve kapalı "
+        "döngü kararlılık / kazanç K taraması yapar + `sim_best_brain_<primat>.json` üretir.\n"
+        "3. **Aşama 3 (`v2_v9_sim.py`):** Aşama 1 ve 2'nin ürettiği JSON'ları otomatik okuyarak kalibre Seçenek B "
+        "beyni ve kararlı KF ile tam F7 kapalı döngü deneyini (`none / gain_walk / rate_drop`, K6, efference copy) koşar.\n\n"
+        "Bağlantı koparsa yeniden **Tümünü çalıştır** biten adımları `[atla]` ile geçer.",
+        SET_TESHIS,
+        [
+            md("## 6. Aşama 1 — HMM / KF / BF Yapısal Teşhis ve Stabilizasyon Taraması"),
+            code('''
+from IPython.display import Image, display
+
+TESHIS_KOK = TABLO / "teshis_bolum2"
+TESHIS_KOK.mkdir(parents=True, exist_ok=True)
+DUMAN_KF = ["v9.kf_diag.max_s=60.0", "v9.kf_diag.return_dayk_s=30.0", "v9.kf_diag.return_day0_s=30.0"] if DUMAN else []
+
+if ASAMA_1_KF_TESHIS:
+    for h, omurgalar in PLAN.items():
+        for bb in omurgalar:
+            cikis = TESHIS_KOK / bb
+            cikis.mkdir(parents=True, exist_ok=True)
+            ek = ["--max-sessions", str(MAX_OTURUM_KF)] if MAX_OTURUM_KF > 0 else []
+            adim(f"kf_diag_{h}_{bb}", "experiments/v2_v9_kf_diagnose.py",
+                 "--primates", h, "--seeds", *S_T, "--backbone-tag", bb,
+                 "--out-dir", str(cikis), *ek, "--runs", *egitim_kosulari(h, bb), ek_set=DUMAN_KF)
+            md_p = cikis / f"kf_diag_{h}.md"
+            png_p = cikis / f"kf_diag_traces_{h}.png"
+            if md_p.exists():
+                print(md_p.read_text(encoding="utf-8"))
+            if png_p.exists():
+                display(Image(filename=str(png_p)))
+'''),
+            md("## 7. Aşama 2 — Sanal Beyin (Seçenek B) Kalibrasyon, 10 s Açık Döngü & Kapalı Döngü Kararlılık"),
+            code('''
+DUMAN_CALIB = ["v9.sim_calib.open_seconds=15.0", "v9.sim_calib.closed_seconds=10.0"] if DUMAN else []
+
+if ASAMA_2_SIM_KALIB:
+    for h, omurgalar in PLAN.items():
+        for bb in omurgalar:
+            cikis = TESHIS_KOK / bb
+            cikis.mkdir(parents=True, exist_ok=True)
+            adim(f"sim_calib_{h}_{bb}", "experiments/v2_v9_sim_calibrate.py",
+                 "--primates", h, "--seeds", *S_S, "--backbone-tag", bb,
+                 "--out-dir", str(cikis), "--runs", *egitim_kosulari(h, bb), ek_set=DUMAN_CALIB)
+            md_p = cikis / f"sim_calib_{h}.md"
+            png_p = cikis / f"sim_calib_{h}.png"
+            if md_p.exists():
+                print(md_p.read_text(encoding="utf-8"))
+            if png_p.exists():
+                display(Image(filename=str(png_p)))
+'''),
+            md("## 8. Aşama 3 — Kalibre Seçenek B Beyin + Kararlı KF ile Tam F7 Kapalı Döngü (K6)"),
+            code('''
+DUMAN_SIM = ["v9.sim.seconds=15.0", "v9.sim.curve_seconds=10.0", "v9.sim.offline_seconds=10.0"] if DUMAN else []
+
+if ASAMA_3_F7_TAM:
+    for h, omurgalar in PLAN.items():
+        for bb in omurgalar:
+            cikis = TESHIS_KOK / bb
+            ek = []
+            brain_j = cikis / f"sim_best_brain_{h}.json"
+            kf_j = cikis / f"kf_best_{h}.json"
+            if brain_j.exists():
+                ek += ["--brain-calib", str(brain_j)]
+            if kf_j.exists():
+                ek += ["--kf-calib", str(kf_j)]
+            k = adim(f"f7_cal_{h}_{bb}", "experiments/v2_v9_sim.py",
+                     "--primates", h, "--seeds", *S_S, "--backbone-tag", bb,
+                     *ek, "--runs", *egitim_kosulari(h, bb), ek_set=DUMAN_SIM)
+            kapi("K6", h, bb)
+            if k:
+                tab = pathlib.Path(k) / f"sim_table_{h}.md"
+                if tab.exists():
+                    shutil.copy2(tab, cikis / f"sim_table_{h}.md")
+                    print(tab.read_text(encoding="utf-8"))
+'''),
+            md("## 9. Çıktı Özeti"),
+            code('''
+print("Tüm rapor, JSON ve grafik çıktıları:", TESHIS_KOK)
+for p in sorted(TESHIS_KOK.rglob("*")):
+    if p.is_file():
+        print(f"  - {p.relative_to(TESHIS_KOK)} ({p.stat().st_size / 1024:.1f} KB)")
+'''),
+        ],
+        "Çıktılar tek klasörde toplandı: `Drive'ım/Spike_colab/v9_tablolar/teshis_bolum2/` "
+        "(`kf_diag_*.md`, `kf_diag_traces_*.png`, `sim_calib_*.md`, `sim_calib_*.png`, `sim_table_*.md`, "
+        "`kf_best_*.json`, `sim_best_brain_*.json`). Bu klasörü indirip sonuçları birlikte değerlendirelim.",
+    )
 
 
 if __name__ == "__main__":

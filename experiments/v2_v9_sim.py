@@ -14,6 +14,7 @@ iyi yumuşatma farklı). Kalırsa yalnız açık döngü raporu.
 """
 
 import argparse
+import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -28,7 +29,7 @@ from src.utils.config import apply_overrides, load_config, resolve_device  # noq
 from src.utils.logging import RunLogger  # noqa: E402
 from src.v2.intent import refit_direction  # noqa: E402
 from src.v2.metrics import r2_neurobench  # noqa: E402
-from src.v2.sim import SimSpec, efference_value, fit_brain, gain_walk_fn, rate_drop_fn, simulate  # noqa: E402
+from src.v2.sim import SimSpec, efference_value, fit_brain_from_cfg, gain_walk_fn, rate_drop_fn, simulate  # noqa: E402
 from src.v2.stream_spec_v9 import parse_cond  # noqa: E402
 from src.v2.wm import WMSpec  # noqa: E402
 
@@ -45,9 +46,9 @@ def _sim_table_md(rows: list[dict[str, Any]], primate: str) -> str:
     eff = [r for r in rows if r.get("primate") == primate and r.get("kind") == "efference"]
     lines = [f"# Faz V9 F7 Kapalı Döngü Özeti — {primate}", ""]
     if main:
-        lines += ["## Kayma × Sürücü (hedef/dk, edinme süresi, ReFIT kalitesi, sensör AUROC)", "",
-                  "| Kayma | Sürücü | hedef/dk | edinme s | ReFIT R² | sensör AUROC | ‖Δ_s‖ (BF) | Dom |",
-                  "|---|---|---|---|---|---|---|---|"]
+        lines += ["## Kayma × Sürücü (hedef/dk, edinme süresi, yol verimliliği, ReFIT kalitesi, sensör AUROC)", "",
+                  "| Kayma | Sürücü | hedef/dk | edinme s | yol verim. | max r (mm) | ReFIT R² | sensör AUROC | ‖Δ_f‖ | ‖Δ_s‖ (BF) | tr(P) | Dom |",
+                  "|---|---|---|---|---|---|---|---|---|---|---|---|"]
         drifts = list(dict.fromkeys(r["drift"] for r in main))
         drives = list(dict.fromkeys(r["drive"] for r in main))
         for dr in drifts:
@@ -58,8 +59,9 @@ def _sim_table_md(rows: list[dict[str, Any]], primate: str) -> str:
                 m = lambda k: float(np.nanmean([x[k] for x in rs if k in x])) if any(k in x for x in rs) else float("nan")  # noqa: E731
                 fmt = lambda v, d=2: f"{v:.{d}f}" if np.isfinite(v) else "—"  # noqa: E731
                 lines.append(f"| {dr} | {dv} | {fmt(m('hits_per_min'))} | {fmt(m('acq_s'))} | "
+                             f"{fmt(m('path_efficiency'))} | {fmt(m('cursor_max_r_mm'), 0)} | "
                              f"{fmt(m('refit_label_r2'), 3)} | {fmt(m('sensor_auroc'), 3)} | "
-                             f"{fmt(m('ds_norm'))} | {fmt(m('dom'), 3)} |")
+                             f"{fmt(m('delta_norm'))} | {fmt(m('ds_norm'))} | {fmt(m('tr_p'), 3)} | {fmt(m('dom'), 3)} |")
         lines.append("")
     if eff:
         lines += ["## Efference Copy (WM ileri tahmin fp-bps)", "",
@@ -76,10 +78,25 @@ def main() -> None:
     p.add_argument("--primates", nargs="*", default=None)
     p.add_argument("--seeds", nargs="*", type=int, default=None)
     p.add_argument("--backbone-tag", default="v8")
+    p.add_argument("--brain-calib", default="", help="v2_v9_sim_calibrate.py'nin ürettiği sim_best_brain_<primat>.json")
+    p.add_argument("--kf-calib", default="", help="v2_v9_kf_diagnose.py'nin ürettiği kf_best_<primat>.json")
     p.add_argument("--set", nargs="*", default=[])
     a = p.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     cfg = apply_overrides(load_config(a.config), a.set)
+    brain_override: dict[str, Any] | None = None
+    if a.brain_calib and Path(a.brain_calib).exists():
+        bc_json = json.loads(Path(a.brain_calib).read_text(encoding="utf-8"))
+        brain_override = dict(bc_json.get("brain", bc_json))
+        print(f"[kalibre beyin] {a.brain_calib} → {brain_override}", flush=True)
+    if a.kf_calib and Path(a.kf_calib).exists():
+        kf_json = json.loads(Path(a.kf_calib).read_text(encoding="utf-8"))
+        for k_ov, v_ov in dict(kf_json.get("params", {})).items():
+            if k_ov.startswith("cons."):
+                cfg["v9"]["cons"][k_ov.split(".", 1)[1]] = v_ov
+            else:
+                cfg["v9"]["readout"][k_ov] = v_ov
+        print(f"[kalibre KF] {a.kf_calib} → {kf_json.get('variant')}: {kf_json.get('params')}", flush=True)
     cfg["experiment"]["name"] = f"{cfg['experiment']['name']}_f7_{a.backbone_tag}"
     device = resolve_device(cfg["experiment"]["device"])
     seeds = a.seeds if a.seeds is not None else cfg["experiment"]["tune_seeds"][:1]
@@ -99,8 +116,8 @@ def main() -> None:
             refs = get_refs(cfg, m, ss, seed, a.backbone_tag)
             pr0 = ss.prep(ss.roles.day0)
             tr, va = s0.split("train"), s0.split("val")
-            brain = fit_brain(refs.wm, pr0.z[tr], pr0.counts[tr], pr0.y[tr], refs.sensor.J, float(v9["wm"]["glm_l2"]),
-                              int(v9["wm"]["glm_iters"]))
+            brain = fit_brain_from_cfg(refs.wm, pr0.z[tr], pr0.counts[tr], pr0.y[tr], refs.sensor.J, cfg,
+                                       override=brain_override)
             conds = _sim_conds(cfg, list(sc["conds"]), primate)
             names = [c.name for c in conds]
             mon_name = next((n_ for n_ in ("SimD9", "D9") if n_ in names), names[-1])
@@ -123,10 +140,15 @@ def main() -> None:
                                            drive=di, drift=dr, drift_fn=drifts[dr])
                             I = out["intent"]
                             ex = out.get("extra", {})
+                            stb = out.get("stability", {})
                             row = {"primate": primate, "seed": seed, "user": user, "vis_ms": float(vis), "drift": dr,
                                    "drive": drive, "hits_per_min": out["hits_per_min"], "acq_s": out["acq_s"],
+                                   "path_efficiency": float(stb.get("path_efficiency", float("nan"))),
+                                   "overshoot_rate": float(stb.get("overshoot_rate", float("nan"))),
+                                   "cursor_max_r_mm": float(stb.get("cursor_max_r_mm", float("nan"))),
                                    "delta_norm": float(ex["delta_norm"][di]) if "delta_norm" in ex else 0.0,
                                    "ds_norm": float(ex["ds_norm"][di]) if "ds_norm" in ex else 0.0,
+                                   "tr_p": float(ex["tr_p"][di]) if "tr_p" in ex else 0.0,
                                    "dom": float(ex["dom"][di]) if "dom" in ex else 1.0,
                                    **{f"r2_{n}": r2_neurobench(out["pred"][:, e], I) for e, n in enumerate(names)}}
                             spd = out["pred"][:, 0].norm(dim=1, keepdim=True)

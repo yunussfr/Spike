@@ -416,9 +416,59 @@ def test_bf_stress_concat_and_sim_extra(world: dict) -> None:
     sim_conds = [parse_cond(c, cfg) for c in ("A", "SimD9", "SimD9L", "SimD9R")]
     out = simulate(world["m"], world["refs"], brain, cfg, "indy", sim_conds, "plm",
                    SimSpec.make(cfg, seconds=2.0), 0, pr0.y_mu, pr0.y_sd, drive=2)
-    assert set(out["extra"]) == {"delta_norm", "ds_norm", "dom"}
+    assert set(out["extra"]) == {"delta_norm", "ds_norm", "dom", "tr_p"}
     assert out["extra"]["delta_norm"].shape == (len(sim_conds),)
+    assert "path_efficiency" in out["stability"] and "cursor_max_r_mm" in out["stability"]
     md = summarize_md([{"primate": "indy", "scenario": "false_calm", "cond": "BF", "r2": 0.5,
                         "r2_pre": 0.55, "r2_post": 0.52, "drop": 0.03, "delta_norm": 1.0,
                         "ds_norm": 0.2, "a_ton_mean": 0.8}], "indy")
     assert "BF" in md and "false_calm" in md
+
+
+def test_kf_damping_and_cov_cap_bound_windup(world: dict) -> None:
+    """Yapısal KF stabilizasyonu: D·P·D kovaryans tavanı PSD/simetri korur; damp_rate + p_max tr(P)'yi sınırlar."""
+    from src.v2.online_v9 import stream_v9
+    from src.v2.readout_v9 import kf_cap_cov
+    torch.manual_seed(4)
+    A_m = torch.randn(2, 6, 6)
+    P0 = A_m @ A_m.transpose(1, 2) + 0.1 * torch.eye(6).unsqueeze(0)
+    P_cap = kf_cap_cov(P0, 0.5)
+    assert torch.allclose(P_cap, P_cap.transpose(1, 2), atol=1e-6)
+    assert (torch.linalg.eigvalsh(P_cap) >= -1e-6).all()
+    assert float(torch.diagonal(P_cap, dim1=-2, dim2=-1).max()) <= 0.5 + 1e-6
+
+    cfg_raw = copy.deepcopy(world["cfg"])
+    cfg_raw["v9"]["readout"].update(q_drift=1e-4, damp_rate=0.0, p_max=0.0, qs_decay=0.0)
+    cfg_stab = copy.deepcopy(world["cfg"])
+    cfg_stab["v9"]["readout"].update(q_drift=1e-4, damp_rate=5e-4, p_max=5e-4, qs_decay=5e-3)
+    pr = world["prk"]
+    sl = pr.session.split("val")
+    conds = [parse_cond(c, cfg_raw) for c in ("A", "G0L", "BF")]
+    r_raw = stream_v9(world["m"], pr, sl.start, sl.stop, conds, world["refs"], cfg_raw, "indy", graph=False)
+    r_stb = stream_v9(world["m"], pr, sl.start, sl.stop, conds, world["refs"], cfg_stab, "indy", graph=False)
+    for k in ("delta_norm", "ds_norm", "tr_p", "p_max_diag", "qs", "qt_sum", "bf_g_sum"):
+        assert k in r_stb.dec and r_stb.dec[k].shape[0] == len(conds)
+    assert float(r_stb.extra["p_max_diag"][2]) <= 5e-4 + 1e-5
+    assert float(r_stb.extra["tr_p"][2]) <= float(r_raw.extra["tr_p"][2]) + 1e-5
+
+
+def test_sim_option_b_brain_and_calibration_metrics(world: dict) -> None:
+    """Seçenek B (niyetle sürülen gizli durum) beyin uydurması + spike istatistikleri + gecikme taraması."""
+    from src.v2.sim import SimSpec, fit_brain, lag_scan_r2, simulate, spike_stats_compare
+    cfg = copy.deepcopy(world["cfg"])
+    pr0, s0 = world["pr0"], world["s0"]
+    tr, va = s0.split("train"), s0.split("val")
+    brain = fit_brain(world["refs"].wm, pr0.z[tr], pr0.counts[tr], pr0.y[tr], world["refs"].sensor.J,
+                      1e-2, 5, mode="latent_driven", ridge_a=0.2, ridge_b=1e-3, use_accel=True,
+                      lead_blocks="auto", max_rho=0.95, match_rate=True)
+    assert brain.mode == "latent_driven" and brain.Bh is not None and brain.acc_sd is not None
+    assert brain.Bh.shape == (brain.A.shape[0], 2 * D)
+    assert brain.rho_a <= 0.95 + 1e-4
+    sp = SimSpec.make(cfg, seconds=2.0)
+    A0 = [parse_cond("A", cfg)]
+    o = simulate(world["m"], world["refs"], brain, cfg, "indy", A0, "plm", sp, 0, pr0.y_mu, pr0.y_sd,
+                 drive=0, intent_seq=pr0.y[va][:500])
+    st = spike_stats_compare(pr0.counts[va][:500], o["counts"][:500], dt_ms=4.0, block_steps=brain.step, long_steps=25)
+    assert math.isfinite(st["rate_ratio"]) and math.isfinite(st["cov_frob_rel_err"])
+    ls = lag_scan_r2(o["pred"][:500, 0], o["intent"][:500], dt_ms=4.0)
+    assert math.isfinite(ls["r2_zero"]) and ls["r2_best"] >= ls["r2_zero"] - 1e-6

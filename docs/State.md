@@ -2,8 +2,27 @@
 
 Her gün sonunda güncellenir. En yeni gün en üstte.
 
-**Şu an:** Faz V9 F0–F4 ve ilk F5 tamamlandı (KR-057), iki F5 hatası (`P9/C9` geri dönüşü, `c_phi` patlaması) düzeltildi ve Bölüm 2 (BF stres testi + F7) eklendi (KR-058). `f5r_indy_v8` doğrulandı (`G0L = 0,598 > R5L = 0,586`; `D9 = G0 = 0,490 > R5 = 0,479` 6/6 oturum). Colab'da kalan `f5r` (`Indy v9aug`, `Loco v8`), rapor eğitimi (seed 0–4), F6 TEST + EK ve Bölüm 2 bekliyor.
-**Açık kararlar:** Kalan `f5r` bitince kesin `configs/v2_v9_prereg.yaml` hash kaydı (F6 öncesi); Bölüm 2 sonuçlarına göre K6 yorumu. Dryad ertelendi (KR-053). Loco KV7 ihlali raporlanıyor.
+**Şu an:** Faz V9 F0–F4 ve ilk F5 tamamlandı (KR-057), F5 hata düzeltmeleri ve Bölüm 2 eklendi (KR-058). **2026-12-04:** Bölüm 2 yapısal teşhis ve kalibrasyon paketi eklendi (`docs/V9_Bolum2_Teshis_ve_Kalibrasyon.md`): (1) HMM/NIS–KF–BF 4 yapısal dinamik teşhisi + kalıcı çözümler (`damp_rate`, PSD-koruyucu `p_max` $D P D$ tavanı, `qs_decay`, 1 Hz `tr(P)/‖Δ‖/qs/‖Δ_s‖` telemetrisi), (2) F7 sanal beyin Seçenek B (`h_{k+1} = A_h h_k + B_h u_k + w`) + inverse-crime korumalı spike istatistikleri kalibrasyonu + 10 s açık döngü ve kapalı döngü kararlılık denetimi, (3) hepsi elle değişiklik gerektirmeyen tek Colab defterinde (`notebooks/v9_teshis_ve_bolum2.ipynb`).
+**Açık kararlar:** `v9_teshis_ve_bolum2.ipynb` Colab çıktıları incelendikten sonra KF stabilizasyonu ve Seçenek B beyin kararı KR'ye işlenecek; kalan `f5r` bitince kesin `configs/v2_v9_prereg.yaml` hash kaydı (F6 öncesi). Dryad ertelendi (KR-053). Loco KV7 ihlali raporlanıyor.
+
+---
+
+## 2026-12-04 — Bölüm 2 yapısal teşhis (HMM/KF/BF) ve Seçenek B simülatör kalibrasyonu
+
+**Yaptıklarım**
+- [x] **KF yapısal stabilizasyonu ve 1 Hz telemetri (`src/v2/readout_v9.py`, `src/v2/online_v9.py`, `configs/v2_v9.yaml`):**
+  - Varsayılanları `0.0` (mevcut F5/F6 davranışı bit düzeyinde korunur) olmak üzere üç yapısal mekanizma eklendi: çıpa sönümleme (`damp_rate`: $\Delta_{t+1} = (1-\lambda)\Delta_t + \lambda\Delta_s + w_t$), PSD-koruyucu $D P D$ kovaryans tavanı (`kf_cap_cov`, `p_max`), NIS→`qs/rs` gevşemesi (`qs_decay`) ve isteğe bağlı BF zehirlenme koruyucusu (`max_delta_norm`, `max_tr_p`).
+  - CUDA Graph uyumlu 1 Hz zaman serisi telemetrisi eklendi: `delta_norm`, `ds_norm`, `tr_p`, `p_max_diag`, `qs`, `qt_sum`, `bf_g_sum`.
+  - Teşhis betiği `experiments/v2_v9_kf_diagnose.py` yazıldı: 7 varyantta (`q1e-5/1e-6/1e-7`, `damp`, `pcap`, birleşik çözümler) monoton şişme, NIS geri beslemesi, HMM görev döngüsü / `true_return` sakinleşme süresi ve $\Delta_s$ zehirlenmesini ölçer; tablo, 4 panelli PNG ve `kf_best_<primat>.json` üretir.
+- [x] **Sanal beyin Seçenek B ve inverse-crime korumalı kalibrasyon (`src/v2/sim.py`, `experiments/v2_v9_sim_calibrate.py`, `experiments/v2_v9_sim.py`):**
+  - `fit_brain` içine `mode="latent_driven"` (Seçenek B: $h_{k+1} = A_h h_k + B_h u_k + w_k$, $\log\lambda_k = C_p(h_k + \mu_h) + d_p$, ayrı `ridge_a`/`ridge_b`, `use_accel`, `lead_blocks`, `max_rho`, Day-0 train `match_rate`) eklendi; `legacy` modu kıyaslama için korundu.
+  - Gerçek vs simüle spike istatistikleri (`spike_stats_compare`: hız, Fano 20/100 ms, kanal kovaryansı, özilinti), yapay gecikme taraması (`lag_scan_r2`) ve kapalı döngü kararlılık metrikleri (`trajectory_stability`) eklendi.
+  - `experiments/v2_v9_sim_calibrate.py`: SNN $R^2$'sine göre değil yalnız spike istatistikleri uyumuna göre beyin seçer, 10 s açık döngü $R^2$ (hedef gerçek ~0,70–0,80 bandı) + kapalı döngü kararlılık ve kazanç $K$ taraması yapar; `sim_best_brain_<primat>.json` ve 4 panelli PNG üretir.
+  - `experiments/v2_v9_sim.py`: `--brain-calib` ve `--kf-calib` ile Aşama 1 + 2 çıktılarını otomatik devralır.
+- [x] **Tek defterlik Colab akışı ve dokümantasyon:** `notebooks/make_v9_notebooks.py` → `notebooks/v9_teshis_ve_bolum2.ipynb`, yeni birim testleri (`tests/v2/test_v9.py`), `docs/V9_Bolum2_Teshis_ve_Kalibrasyon.md` ve `notebooks/README.md` güncellendi.
+
+**Açık**
+- Colab'da `notebooks/v9_teshis_ve_bolum2.ipynb` koşulup `v9_tablolar/teshis_bolum2/` çıktıları incelenecek.
 
 ---
 

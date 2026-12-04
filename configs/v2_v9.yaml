@@ -166,6 +166,9 @@ v9:
     q_jump: 1.0e-3
     c_phi: 1.0e-5            # kanal ortalamalı Δφ ölçeği (q_drift bandında; tavan q_phi_max)
     q_phi_max: 1.0e-4
+    damp_rate: 0.0           # > 0: sürekli çıpa sönümleme Δ_{t+1} = (1−λ)Δ_t + λΔ_s + w_t (varsayılan kapalı)
+    p_max: 0.0               # > 0: PSD-koruyucu D·P·D kovaryans tavanı P_ii ≤ p_max (varsayılan sınırsız)
+    qs_decay: 0.0            # > 0: NIS normale dönünce qs/rs'nin 1'e gevşeme oranı (varsayılan kapalı)
     p0: 1.0e-4
     r_true: 0.5
     r_refit: 2.0
@@ -201,6 +204,8 @@ v9:
     tag_ref: 1.0e-4
     nis_band: 2.0
     calm_rate: 2.5e-4
+    max_delta_norm: 0.0      # > 0: ‖Δ‖ bu sınırın üstündeyken BF Δ_s'ye yazmaz (zehirlenme koruması)
+    max_tr_p: 0.0            # > 0: tr(P) bu sınırın üstündeyken BF Δ_s'ye yazmaz
 
   inject:                    # F2 (§12.27); yalnız Day-0 val (pre_days: 0 ile ÖN günü referans çelişkisi önlenir)
     conds: [A, R5, G0, G1, G1g, G2]
@@ -314,3 +319,39 @@ v9:
     smooth_curve_ms: [0.0, 20.0, 50.0, 100.0, 200.0, 400.0]
     vel_scale_mm_s: 100.0
     tau_v_ms: 120.0
+    brain:                   # Seçenek B varsayılanı: niyetle sürülen gizli durum (h_{k+1} = A_h h_k + B_h u_k + w)
+      mode: latent_driven    # legacy | latent_driven
+      ridge_a: 0.20          # A_h L2 cezası (B_h ile denge; yapay gecikme / zayıf sinyal önleme)
+      ridge_b: 1.0e-3        # B_h L2 cezası
+      use_accel: true        # u_k = [hız, ivme]
+      lead_blocks: 0         # 0 | int | auto (Day-0 train nöral→hız öncülüğü, SNN yok)
+      max_rho: 0.95          # A_h spektral yarıçap tavanı
+      q_scale: 1.0           # Q_h artık kovaryans çarpanı
+      match_rate: true       # Day-0 train ortalama ateşleme hızı eşlemesi (SNN yok)
+
+  kf_diag:                   # Bölüm 2a yapısal teşhis (HMM/NIS–KF geri besleme, kovaryans şişmesi, kalıcı çözümler)
+    max_s: 300.0
+    return_dayk_s: 150.0
+    return_day0_s: 150.0
+    variants:
+      q1e-5_base:      {q_drift: 1.0e-5, damp_rate: 0.0,    p_max: 0.0,    qs_decay: 0.0}
+      q1e-6_only:      {q_drift: 1.0e-6, damp_rate: 0.0,    p_max: 0.0,    qs_decay: 0.0}
+      q1e-7_only:      {q_drift: 1.0e-7, damp_rate: 0.0,    p_max: 0.0,    qs_decay: 0.0}
+      q1e-5_damp:      {q_drift: 1.0e-5, damp_rate: 2.0e-4, p_max: 0.0,    qs_decay: 0.0}
+      q1e-5_pcap:      {q_drift: 1.0e-5, damp_rate: 0.0,    p_max: 2.0e-3, qs_decay: 0.0}
+      q1e-6_damp_pcap: {q_drift: 1.0e-6, damp_rate: 2.0e-4, p_max: 2.0e-3, qs_decay: 5.0e-3}
+      q1e-5_damp_pcap: {q_drift: 1.0e-5, damp_rate: 5.0e-4, p_max: 2.0e-3, qs_decay: 5.0e-3}
+
+  sim_calib:                 # Bölüm 2b sanal beyin (Seçenek B) kalibrasyon, 10 s açık döngü & kapalı döngü kararlılık
+    open_seconds: 60.0
+    closed_seconds: 30.0
+    closed_users: [plm, lqg, refit]
+    gain_sweep: [0.5, 0.75, 1.0, 1.5, 2.0]
+    variants:
+      legacy:           {mode: legacy}
+      optB_vel_la0.05:  {mode: latent_driven, ridge_a: 0.05, ridge_b: 1.0e-3, use_accel: false, lead_blocks: 0,    max_rho: 0.95, match_rate: true}
+      optB_vel_la0.20:  {mode: latent_driven, ridge_a: 0.20, ridge_b: 1.0e-3, use_accel: false, lead_blocks: 0,    max_rho: 0.95, match_rate: true}
+      optB_vel_la0.50:  {mode: latent_driven, ridge_a: 0.50, ridge_b: 1.0e-3, use_accel: false, lead_blocks: 0,    max_rho: 0.95, match_rate: true}
+      optB_velacc_la0.20: {mode: latent_driven, ridge_a: 0.20, ridge_b: 1.0e-3, use_accel: true, lead_blocks: 0,   max_rho: 0.95, match_rate: true}
+      optB_velacc_la0.50: {mode: latent_driven, ridge_a: 0.50, ridge_b: 1.0e-3, use_accel: true, lead_blocks: 0,   max_rho: 0.95, match_rate: true}
+      optB_velacc_lead: {mode: latent_driven, ridge_a: 0.20, ridge_b: 1.0e-3, use_accel: true, lead_blocks: auto,  max_rho: 0.95, match_rate: true}

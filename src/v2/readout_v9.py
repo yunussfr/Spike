@@ -93,15 +93,26 @@ def project(r: torch.Tensor, rbar: torch.Tensor, U: torch.Tensor) -> torch.Tenso
     return torch.einsum("ekn,knj->ekj", r - rbar, U).flatten(1)
 
 
+def kf_cap_cov(P: torch.Tensor, p_max: float) -> torch.Tensor:
+    """PSD-koruyucu konjüge kovaryans tavanı (D·P·D): her köşegen P_ii ≤ p_max, korelasyonlar ve simetri korunur.
+    P: [E, k', k'] → [E, k', k']."""
+    diag = torch.diagonal(P, dim1=-2, dim2=-1).clamp(min=1e-12)               # [E, k']
+    d = (p_max / diag).sqrt().clamp(max=1.0)                                 # [E, k']
+    P1 = P * d.unsqueeze(2) * d.unsqueeze(1)                                 # [E, k', k']
+    return 0.5 * (P1 + P1.transpose(1, 2))
+
+
 def kf_time(Delta: torch.Tensor, P: torch.Tensor, a: torch.Tensor, Q: torch.Tensor, kick: torch.Tensor,
-            target: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor]:
-    """Delta: [E, k', D], P: [E, k', k'], a: [E] OU katsayısı, Q: [E] süreç gürültüsü (I ölçekli), kick: [E].
-    target: [E, k', D] (BF: Δ_s; yoksa 0 = W0). → (Δ̂, P)"""
+            target: torch.Tensor | None = None, p_max: float = 0.0) -> tuple[torch.Tensor, torch.Tensor]:
+    """Delta: [E, k', D], P: [E, k', k'], a: [E] OU/sönümleme katsayısı, Q: [E] süreç gürültüsü (I ölçekli),
+    kick: [E], target: [E, k', D] (BF: Δ_s; yoksa 0 = W0), p_max: > 0 ise PSD-koruyucu kovaryans tavanı. → (Δ̂, P)"""
     av = a.view(-1, 1, 1)
     tgt = torch.zeros_like(Delta) if target is None else target
     D1 = tgt + av * (Delta - tgt)
     I = torch.eye(P.shape[1], device=P.device).unsqueeze(0)
     P1 = av.pow(2) * P + (Q + kick).view(-1, 1, 1) * I
+    if p_max > 0.0:
+        P1 = kf_cap_cov(P1, p_max)
     return D1, P1
 
 

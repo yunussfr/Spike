@@ -183,6 +183,7 @@ uv run python notebooks/paketle.py --yalniz-kod
 | 6 | `v9_egitim.ipynb` | `KIP = "rapor"` (iki hayvan, iki omurga) | `runs_v8/` ve `runs_v9/` (seed 0–4) | — |
 | 7 | `v9_f6_test.ipynb` | `PROTOKOL = "test"`, sonra `"ext"`; iki hayvan × iki omurga | TEST / EK tabloları (`v9aug` − `v8` dahil) | — |
 | 8 | `v9_f7_sim.ipynb` | GPU, iki hayvan × iki omurga | kapalı döngü simülatörü | K6 |
+| 9 | `v9_teshis_ve_bolum2.ipynb` | GPU, tek tık (`PLAN` döngüsü, sıfır elle düzenleme) | Aşama 1 KF/HMM/BF yapısal teşhis + Aşama 2 Seçenek B simülatör kalibrasyonu + Aşama 3 tam F7 (`v9_tablolar/teshis_bolum2/`) | teşhis raporları ve PNG'ler (`docs/V9_Bolum2_Teshis_ve_Kalibrasyon.md`) |
 
 Tüm defterler varsayılan olarak hem `indy` hem `loco` (`HAYVANLAR = ["indy", "loco"]`) ve hem `v8` hem `v9aug` (`OMURGALAR = ["v8", "v9aug"]`) için sırayla koşar; paralellik için ayrı sekmelerde tek hayvan (`["indy"]` / `["loco"]`) veya tek omurga (`["v8"]` / `["v9aug"]`) seçilebilir. Her adım `_bitti/` ile işaretlenir, kopma sonrası yeniden **Tümünü çalıştır** bitenleri atlar. `DUMAN = True` denemeleri `/content/duman` veya `/content/duman_v9` altına yazar (Drive'ı kirletmez; kapı sonuçları karar için kullanılmaz).
 

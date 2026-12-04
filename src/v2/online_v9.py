@@ -155,10 +155,15 @@ class _StreamV9:
         self.pi0_on, self.tag_ref, self.nis_band = float(cc["pi0_on"]), float(cc["tag_ref"]), float(cc["nis_band"])
         self.lam_tag = lam_of(float(cc["tag_tau_s"]), dt)
         self.calm_rate = float(cc["calm_rate"])
+        self.bf_max_delta = float(cc.get("max_delta_norm", 0.0))
+        self.bf_max_tr_p = float(cc.get("max_tr_p", 0.0))
         self.lam_nis = lam_of(float(rc["nis_tau_s"]), dt)
         self.r_true, self.r_refit, self.wolf_c = float(rc["r_true"]), float(rc["r_refit"]), float(rc["wolf_c"])
         self.c_phi, self.p0 = float(rc["c_phi"]), float(rc["p0"])
         self.q_phi_max = float(rc.get("q_phi_max", 1.0e-4))
+        self.damp_rate = float(rc.get("damp_rate", 0.0))
+        self.p_max = float(rc.get("p_max", 0.0))
+        self.qs_decay = float(rc.get("qs_decay", 0.0))
         self.nis_hi, self.adapt, self.scale_max = float(rc["nis_hi"]), float(rc["adapt_rate"]), float(rc["scale_max"])
         self.nlms_anchor, self.nlms_eps = float(rc["nlms_anchor"]), float(rc["nlms_eps"])
         self.lam_sb = 1.0 - math.exp(-math.log(2.0) * dt / (1000.0 * float(rc["sb_halflife_s"])))
@@ -212,7 +217,7 @@ class _StreamV9:
             "buf_r": z(d, E, K, N), "buf_zeta": z(d, E, self.kp), "buf_v0": z(d, E, D), "buf_v": z(d, E, D),
             "buf_y": z(d, D), "buf_m": z(d), "buf_dd": z(d, D), "buf_mi": z(d),
             "t_sc": z(()), "n_dec": z(()), "rate_sum": z(E, N), "n_sc": z(()), "kick_g0p": z(E), "kick_rop": z(E),
-            "dw": z(E), "dd_sum": z(E),
+            "dw": z(E), "dd_sum": z(E), "qt_acc": z(E), "bfg_acc": z(E),
         }
         for k_ in REG_KEYS:
             S["reg_" + k_] = z(E)
@@ -226,7 +231,9 @@ class _StreamV9:
         self.X = {"z": z(ch, C), "n": z(ch, C), "y": z(ch, D), "m": z(ch), "v": z(ch), "dd": z(ch, D), "mi": z(ch)}
         self.O = {"pred": z(ch, E, D), "sig": z(E, 4), "feat": z(len(FEATURES)), "sens": z(len(sensors), 4),
                   "featv": z(len(self.sensor.hmm_names), len(FEATURES)),
-                  "act": z(()), "g1abs": z(E), "dom": z(E), "val": z(E), "nis": z(E), "fdr": z(()), "dead": z(())}
+                  "act": z(()), "g1abs": z(E), "dom": z(E), "val": z(E), "nis": z(E), "fdr": z(()), "dead": z(()),
+                  "delta_norm": z(E), "ds_norm": z(E), "tr_p": z(E), "p_max_diag": z(E),
+                  "qs": z(E), "qt_sum": z(E), "bf_g_sum": z(E)}
 
     # ------------------------------------------------------------------------------------------------------------------
     def snapshot(self) -> list[torch.Tensor]:
@@ -426,6 +433,16 @@ class _StreamV9:
         O["nis"].copy_(T["nis"])
         O["fdr"].copy_(self.sensor.fdr.sum())
         O["dead"].copy_(T["dead"].sum())
+        p_diag = torch.diagonal(T["P"], dim1=-2, dim2=-1)                    # [E, k']
+        O["delta_norm"].copy_(T["Delta"].flatten(1).norm(dim=1))
+        O["ds_norm"].copy_(T["Ds"].flatten(1).norm(dim=1))
+        O["tr_p"].copy_(p_diag.sum(1))
+        O["p_max_diag"].copy_(p_diag.max(1).values)
+        O["qs"].copy_(T["qs"])
+        O["qt_sum"].copy_(T["qt_acc"])
+        O["bf_g_sum"].copy_(T["bfg_acc"])
+        T["qt_acc"] = T["qt_acc"] * 0
+        T["bfg_acc"] = T["bfg_acc"] * 0
 
     # ------------------------------------------------------------------------------------------------------------------
     def _label(self, T: dict[str, torch.Tensor], j: int, r: torch.Tensor, zeta: torch.Tensor, v0: torch.Tensor,
@@ -460,11 +477,13 @@ class _StreamV9:
         # KF zaman güncellemesi (her adım; tekme kararda bir kez)
         A = T["reg_A"]
         calm_a = 1.0 - self.calm_rate * (1.0 - A) * self.reg_on
-        a_ou = torch.where(self.cons_calm > 0, calm_a, T["reg_a_ou"]) * mt + (1.0 - mt)
+        a_ou = torch.where(self.cons_calm > 0, calm_a, T["reg_a_ou"]) * (1.0 - self.damp_rate)
+        a_ou = a_ou * mt + (1.0 - mt)
         Qt = (T["reg_Q"] * T["qs"] + (self.c_phi * T["dphi"]).clamp(max=self.q_phi_max)) * mt
         kick = T["reg_kick_ro"] * T["kick_rop"] * mt
         tgt = torch.where(self.cons_bf.view(E, 1, 1) > 0, T["Ds"], torch.zeros_like(T["Ds"]))
-        D1, P1 = kf_time(T["Delta"], T["P"], a_ou, Qt, kick, tgt)
+        D1, P1 = kf_time(T["Delta"], T["P"], a_ou, Qt, kick, tgt, p_max=self.p_max)
+        T["qt_acc"] = T["qt_acc"] + (Qt + kick) * self.is_kf
         on_kf = lab * self.is_kf * dom_ok
         R = torch.where(self.lab_refit > 0, torch.full_like(A, self.r_refit), torch.full_like(A, self.r_true)) * T["rs"]
         D2, P2, Sinn, _ = kf_measure(D1, P1, z_o, e_K, R, Qt, self.d, self.wolf_c, on_kf)
@@ -473,14 +492,25 @@ class _StreamV9:
         hi = (T["nis"] > self.nis_hi).float() * on_kf
         to_q = hi * (A > 0.5).float()
         to_r = hi * (A <= 0.5).float()
-        T["qs"] = (T["qs"] * (1.0 + self.adapt * to_q)).clamp(1.0, self.scale_max)
-        T["rs"] = (T["rs"] * (1.0 + self.adapt * to_r)).clamp(1.0, self.scale_max)
+        qs_up = T["qs"] * (1.0 + self.adapt * to_q)
+        rs_up = T["rs"] * (1.0 + self.adapt * to_r)
+        if self.qs_decay > 0.0:
+            qs_up = 1.0 + (qs_up - 1.0) * (1.0 - self.qs_decay * (1.0 - to_q) * mt)
+            rs_up = 1.0 + (rs_up - 1.0) * (1.0 - self.qs_decay * (1.0 - to_r) * mt)
+        T["qs"] = qs_up.clamp(1.0, self.scale_max)
+        T["rs"] = rs_up.clamp(1.0, self.scale_max)
         # BF konsolidasyonu
         dD = (D2 - D1).flatten(1).norm(dim=1)
         T["tag"] = T["tag"] + self.lam_tag * mt * (dD - T["tag"])
         tag = (T["tag"] / self.tag_ref).clamp(0.0, 1.0)
-        success = ((T["val"] >= 0) & (T["dom"] > 0) & (T["nis"] <= self.nis_band)).float()
+        ok_bf = (T["val"] >= 0) & (T["dom"] > 0) & (T["nis"] <= self.nis_band)
+        if self.bf_max_delta > 0.0:
+            ok_bf = ok_bf & (D2.flatten(1).norm(dim=1) <= self.bf_max_delta)
+        if self.bf_max_tr_p > 0.0:
+            ok_bf = ok_bf & (torch.diagonal(P2, dim1=-2, dim2=-1).sum(1) <= self.bf_max_tr_p)
+        success = ok_bf.float()
         g = self.cons_g0 * tag * success * T["reg_h_cons"] * self.cons_bf * mt
+        T["bfg_acc"] = T["bfg_acc"] + g
         gv = g.view(E, 1, 1)
         D3 = D2 - gv * (D2 - T["Ds"])
         Ds = T["Ds"] + (gv / self.cons_C) * (D2 - T["Ds"])
@@ -567,7 +597,8 @@ def stream_v9(model: V2Model, pr: Prepared, start: int, stop: int, conds: list[V
     model.eval()
     use_graph = (v9.get("graph", True) if graph is None else graph) and dev.type == "cuda"
     preds = torch.zeros(n_dec * ch, st.E, D, device=dev)
-    keys = ("sig", "feat", "featv", "sens", "act", "g1abs", "dom", "val", "nis", "fdr", "dead")
+    keys = ("sig", "feat", "featv", "sens", "act", "g1abs", "dom", "val", "nis", "fdr", "dead",
+            "delta_norm", "ds_norm", "tr_p", "p_max_diag", "qs", "qt_sum", "bf_g_sum")
     dec = {k: [] for k in keys}
 
     def load_inputs(c: int) -> None:
@@ -611,15 +642,17 @@ def stream_v9(model: V2Model, pr: Prepared, start: int, stop: int, conds: list[V
     rate = S["rate_sum"] / S["n_sc"].clamp(min=1.0)
     decs = {k: torch.stack(v_) for k, v_ in dec.items()}
     decs["sig"] = decs["sig"].transpose(0, 1)                                # [E, n, 4]
-    for k in ("g1abs", "dom", "val", "nis"):
+    for k in ("g1abs", "dom", "val", "nis", "delta_norm", "ds_norm", "tr_p", "p_max_diag", "qs", "qt_sum", "bf_g_sum"):
         decs[k] = decs[k].transpose(0, 1)                                    # [E, n]
     w0n = st.W0.norm().clamp(min=1e-12)
+    p_diag_end = torch.diagonal(S["P"], dim1=-2, dim2=-1)
     extra = {
         "lna_abs": S["lna"].abs().mean(1), "lna_bound": (S["lna"].abs() >= st.g1sp.lna_max - 1e-4).float().mean(1),
         "b_abs": S["b"].abs().mean(1), "lng_abs": S["lng"].abs().mean(1),
         "g0_gain": (0.5 * (st.l0e - S["g0_l"])).abs().mean(1), "g0_off": (S["g0_m"] - st.m0e).abs().mean(1),
         "dw_rel": (S["W"] - st.W0.unsqueeze(0)).flatten(1).norm(dim=1) / w0n,
         "delta_norm": S["Delta"].flatten(1).norm(dim=1), "ds_norm": S["Ds"].flatten(1).norm(dim=1),
+        "tr_p": p_diag_end.sum(1), "p_max_diag": p_diag_end.max(1).values,
         "n_reset": S["n_reset"], "dom": S["dom"], "val": S["val"], "nis": S["nis"], "qs": S["qs"], "rs": S["rs"],
         "n_miss": S["miss"].sum(1), "u_lr": S["U_lr"].flatten(1).norm(dim=1),
     }
