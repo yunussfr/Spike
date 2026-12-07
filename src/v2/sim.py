@@ -1,28 +1,34 @@
 """V9-sim: kapalı döngü simülatörü (F7; ARCHITECTURE.md §12.28, KR-054).
 
-Kodlayıcı-beyin iki modda uydurulabilir (`v9.sim.brain.mode`):
-  - `legacy`:        h_{k+1} = A·h_k + w,                 log λ_k = C_p·h_k + B_v·c_k + d_p + ξ_null
-  - `latent_driven`  (Seçenek B — niyetle sürülen gizli durum):
-                     h_{k+1} = A_h·h_k + B_h·u_k + w_k,   log λ_k = C_p·(h_k + μ_h) + d_p + ξ_null
-    Day-0 train üzerinde yalnız nöral + kinematik veriden uydurulur (SNN'e bakılmaz — inverse crime koruması):
-    A_h ve B_h ayrı L2 cezalarıyla (`ridge_a`, `ridge_b`) dengelenir, spektral yarıçap sınırlanır (`max_rho`),
-    artık kovaryans Q_h doğrudan veriden alınır ve ortalama ateşleme hızı (d_p) gerçek Day-0 oranlarına eşlenir.
-    u_k = hız veya [hız, ivme] (`use_accel`), isteğe bağlı motor öncülük hizalaması (`lead_blocks`: 0 | int | "auto").
+Kodlayıcı-beyin üç modda uydurulabilir (`v9.sim.brain.mode`):
+  - `legacy`:          h_{k+1} = A·h_k + w,               log λ_k = C_p·h_k + B_v·c_k + d_p + ξ_null
+  - `latent_driven`    (Seçenek B — niyetle sürülen gizli durum):
+                       h_{k+1} = A_h·h_k + B_h·u_k + w_k, log λ_k = C_p·(h_k + μ_h) + d_p + ξ_null
+  - `causal_mlp_lds`   (Seçenek C — ayrıştırılmış nedensel doğrusal olmayan motor kodlayıcı + artık arkaplan LDS):
+                       log λ_k = f_MLP(φ(u_{k−L:k})) + s_bg·V_bg·h^{bg}_k + d_p + ξ_null
+                       h^{bg}_{k+1} = A_bg·h^{bg}_k + w^{bg}_k
+    Tüm uydurma yalnız Day-0 train kinematik + ham sayım verisinden yapılır (SNN'e erişim yok — inverse crime koruması):
+    φ(u) = [v, ‖v‖, v_x², v_y², v_x·v_y, a] doğrusal olmayan kinematik tabanı, fizyolojik kortikomotor öncülüğe
+    (`lead_blocks`: int | "auto") hizalı %100 nedensel gecikme penceresi (`causal_lags ≤ 0`), artık log-oran
+    kovaryansından SVD+AR(1) arkaplan LDS'i ve Day-0 train Jensen hız eşlemesi (`match_rate`).
 
-Kullanıcılar (görsel gecikme τ_vis, iç model uyumsuzluğu):
+Kullanıcılar (görsel gecikme τ_vis, iç model uyumsuzluğu, isteğe bağlı kas/efektör yumuşatması `intent_smooth_ms`):
     refit  niyet = hız·birim(hedef − gecikmeli imleç)                        (ReFIT varsayımıyla tutarlı)
     plm    parçalı doğrusal: hız = min(v_max, kazanç·mesafe / yakın)·yön; imleç tahmini = gecikmeli imleç + iç modelle
            (1 + uyumsuzluk) ölçekli kendi çıkışının integrali (Willett vd. PLM'i)
     lqg    tek-integratör LQR (Riccati) + aynı iç model kestirimi
-İmleç x(t+1) = x(t) + Δt·g·v̂ (g: dekoder kazancı; isteğe bağlı ek yumuşatma). Dekoder V9 akışıdır (`_StreamV9`),
-adım adım sürülür (graf yok).
+İmleç x(t+1) = x(t) + Δt·g·v̂ (g: dekoder kazancı; isteğe bağlı ek yumuşatma; NeuroBench `mm/adım` ↔ `mm/s` dönüşümü
+`y_unit` ile yapılır). Dekoder V9 akışıdır (`_StreamV9`), adım adım sürülür (graf yok).
 """
 
+from collections import deque
 import math
 from dataclasses import dataclass
 from typing import Any, Callable
 
 import torch
+import torch.nn as nn
+import torch.nn.functional as F
 
 from src.v2.intent import refit_direction
 from src.v2.metrics import r2_neurobench
@@ -34,25 +40,50 @@ from src.v2.wm import WMParams, WMSpec, bits_per_spike, block_avg, block_sum, fi
 
 @dataclass
 class Brain:
-    A: torch.Tensor                       # [q, q]
+    A: torch.Tensor                       # [q, q] (Seçenek C'de A_bg [q_bg, q_bg])
     Lq: torch.Tensor                      # [q, q] süreç gürültüsü Cholesky
-    Cp: torch.Tensor                      # [C, q]
-    Bv: torch.Tensor                      # [C, D] (legacy doğrudan okuma; Seçenek B'de sıfır)
+    Cp: torch.Tensor                      # [C, q] (Seçenek C'de V_bg [C, q_bg])
+    Bv: torch.Tensor                      # [C, D] (legacy doğrudan okuma; Seçenek B/C'de sıfır)
     dp: torch.Tensor                      # [C]
     null: torch.Tensor                    # [C, C] dekoder sıfır uzayı izdüşümü
     step: int                             # WM bloğu (adım)
     Bh: torch.Tensor | None = None        # [q, d_u] Seçenek B: niyet → gizli durum (d_u = D veya 2D)
     h_mu: torch.Tensor | None = None      # [q] gizli durum ortalaması
-    acc_sd: torch.Tensor | None = None    # [D] ivme standartlaştırma ölçeği (use_accel=True)
-    mode: str = "legacy"                  # legacy | latent_driven
+    acc_sd: torch.Tensor | None = None    # [D] ivme standartlaştırma ölçeği
+    mode: str = "legacy"                  # legacy | latent_driven | causal_mlp_lds
     rho_a: float = 0.0                    # spektral yarıçap ρ(A)
     lead_blocks: int = 0                  # uydurmada kullanılan motor öncülük (blok)
+    mlp_layers: list[tuple[torch.Tensor, torch.Tensor]] | None = None  # Seçenek C: [(W, b), ...] CPU float32
+    feat_mu: torch.Tensor | None = None   # [F] Seçenek C özellik ortalaması
+    feat_sd: torch.Tensor | None = None   # [F] Seçenek C özellik standart sapması
+    causal_lags: tuple[int, ...] = ()     # Seçenek C nedensel blok gecikmeleri (≤ 0)
+    bg_scale: float = 0.0                 # Seçenek C artık arkaplan LDS ölçeği
 
 
-def _estimate_motor_lead(H: torch.Tensor, V: torch.Tensor, max_lag: int = 6) -> int:
-    """Day-0 train nöral gizil H [T, q] → hız V [T, D] en iyi ileri gecikme (blok; SNN kullanılmaz)."""
+def _kin_frame(v: torch.Tensor, acc: torch.Tensor) -> torch.Tensor:
+    """Tek 20 ms bloğun doğrusal olmayan kinematik vektörü: [v, ‖v‖, v_x², v_y², v_x·v_y, acc]. [..., D] → [..., 2D+4]"""
+    spd = v.norm(dim=-1, keepdim=True)
+    if v.shape[-1] >= 2:
+        quad = torch.cat([v[..., 0:1] ** 2, v[..., 1:2] ** 2, v[..., 0:1] * v[..., 1:2]], dim=-1)
+    else:
+        quad = v ** 2
+    return torch.cat([v, spd, quad, acc], dim=-1)
+
+
+def _mlp_forward(x: torch.Tensor, layers: list[tuple[torch.Tensor, torch.Tensor]]) -> torch.Tensor:
+    """Seçenek C 2+ katmanlı SiLU MLP ileri geçişi (CPU, gradyansız). [..., F] → [..., C]"""
+    h = x
+    for i, (w, b) in enumerate(layers):
+        h = F.linear(h, w, b)
+        if i < len(layers) - 1:
+            h = F.silu(h)
+    return h
+
+
+def _estimate_motor_lead(H: torch.Tensor, V: torch.Tensor, max_lag: int = 6, ridge: float = 1e-2) -> int:
+    """Day-0 train nöral özellik H [T, q] → hız V [T, D] en iyi ileri gecikme (blok; SNN kullanılmaz)."""
     T, q = H.shape
-    I = torch.eye(q, dtype=H.dtype) * 1e-2
+    I = torch.eye(q, dtype=H.dtype) * ridge
     best_lag, best_score = 0, -1e9
     for lag in range(0, min(max_lag + 1, max(1, T // 10))):
         X = H[: T - lag] if lag > 0 else H                                   # [n, q]
@@ -68,24 +99,143 @@ def _estimate_motor_lead(H: torch.Tensor, V: torch.Tensor, max_lag: int = 6) -> 
     return best_lag
 
 
+def _fit_causal_mlp_lds(Y: torch.Tensor, N: torch.Tensor, V: torch.Tensor, null: torch.Tensor, step: int,
+                        causal_lags: tuple[int, ...], lead_blocks: int | str, mlp_hidden: int, mlp_epochs: int,
+                        mlp_lr: float, mlp_wd: float, mlp_dropout: float, mlp_batch: int, q_bg: int,
+                        bg_scale: float, bg_max_rho: float, match_rate: bool,
+                        train_dev: torch.device) -> Brain:
+    """Seçenek C: Day-0 train kinematik → nedensel Poisson MLP + artık korelasyonlu arkaplan LDS (SNN yok!).
+
+    Y: [T, C] blok z, N: [T, C] blok sayım, V: [T, D] blok standart hız (tümü float64 CPU).
+    """
+    lags = tuple(int(lg) for lg in causal_lags)
+    if not lags or any(lg > 0 for lg in lags):
+        raise ValueError(f"causal_lags boş olamaz ve tüm gecikmeler ≤ 0 (nedensel) olmalı: {lags}")
+    T, C = N.shape
+    D = V.shape[1]
+    lead = _estimate_motor_lead(Y, V, max_lag=8, ridge=1e-1) if lead_blocks == "auto" else max(0, int(lead_blocks))
+    # Fizyolojik motor niyet hizalaması: u(k) = V[k + lead]; geçmiş u[k + lg] (lg ≤ 0) tamamen nedenseldir
+    idx_u = (torch.arange(T) + lead).clamp(0, T - 1)
+    U_seq = V[idx_u].float()                                                 # [T, D]
+    acc_raw = torch.zeros_like(U_seq)
+    acc_raw[1:] = U_seq[1:] - U_seq[:-1]
+    acc_sd = acc_raw.std(0).clamp(min=1e-6)                                  # [D]
+    base = _kin_frame(U_seq, acc_raw / acc_sd)                               # [T, F0]
+    i0 = torch.arange(T)
+    X_tr = torch.cat([base[(i0 + lg).clamp(0, T - 1)] for lg in lags], dim=1)  # [T, F]
+    feat_mu = X_tr.mean(0)                                                   # [F]
+    feat_sd = X_tr.std(0).clamp(min=1e-5)                                    # [F]
+    Xn = ((X_tr - feat_mu) / feat_sd).to(train_dev)                          # [T, F]
+    N_dev = N.float().to(train_dev)                                          # [T, C]
+
+    # 1. Küçük 2 katmanlı Poisson-NLL MLP (deterministik başlangıç; SNN'e erişim yok)
+    g_tr = torch.Generator(device=train_dev).manual_seed(0)
+    with torch.random.fork_rng(devices=[train_dev] if train_dev.type == "cuda" else []):
+        torch.manual_seed(0)
+        net = nn.Sequential(
+            nn.Linear(X_tr.shape[1], mlp_hidden),
+            nn.SiLU(),
+            nn.Dropout(mlp_dropout),
+            nn.Linear(mlp_hidden, mlp_hidden),
+            nn.SiLU(),
+            nn.Linear(mlp_hidden, C),
+        ).to(train_dev)
+        with torch.no_grad():
+            net[-1].bias.copy_(torch.log(N_dev.mean(0).clamp(min=1e-4)))
+            net[-1].weight.mul_(0.1)
+        opt = torch.optim.AdamW(net.parameters(), lr=mlp_lr, weight_decay=mlp_wd)
+        sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, mlp_epochs))
+        net.train()
+        bs = max(64, int(mlp_batch))
+        with torch.enable_grad():
+            for _ in range(mlp_epochs):
+                perm = torch.randperm(T, generator=g_tr, device=train_dev)
+                for s in range(0, T, bs):
+                    idx = perm[s: s + bs]
+                    opt.zero_grad()
+                    eta = net(Xn[idx]).clamp(-10.0, 8.0)
+                    loss = (torch.exp(eta) - N_dev[idx] * eta).mean()
+                    loss.backward()
+                    opt.step()
+                sched.step()
+    net.eval()
+    with torch.no_grad():
+        eta_tr = net(Xn).clamp(-10.0, 8.0).double().cpu()                    # [T, C]
+    mlp_layers = [(m.weight.detach().cpu().float().clone(), m.bias.detach().cpu().float().clone())
+                  for m in net if isinstance(m, nn.Linear)]
+
+    # 2. Artık log-oran üzerinde korelasyonlu düşük-rank arkaplan LDS'i (SVD + AR1)
+    log_res = torch.log(N.clamp(min=0.0) + 0.25) - torch.log(torch.exp(eta_tr) + 0.25)   # [T, C]
+    Xc = log_res - log_res.mean(0, keepdim=True)
+    q_use = max(1, min(int(q_bg), C, T - 2))
+    _, _, Vh = torch.linalg.svd(Xc, full_matrices=False)
+    V_bg = Vh[:q_use].T                                                      # [C, q_use]
+    H_bg = Xc @ V_bg                                                         # [T, q_use]
+    X0, X1 = H_bg[:-1], H_bg[1:]
+    I_bg = torch.eye(q_use, dtype=torch.float64)
+    A_bg = torch.linalg.solve((X0.T @ X0) / len(X0) + 1e-2 * I_bg, (X0.T @ X1) / len(X0)).T
+    rho = float(torch.linalg.eigvals(A_bg).abs().max()) if q_use > 0 else 0.0
+    if bg_max_rho > 0.0 and rho > bg_max_rho:
+        A_bg = A_bg * (bg_max_rho / rho)
+        rho = float(torch.linalg.eigvals(A_bg).abs().max())
+    W_bg = X1 - X0 @ A_bg.T
+    Q_bg = (W_bg.T @ W_bg) / len(W_bg)
+    Q_bg = 0.5 * (Q_bg + Q_bg.T)
+    Lq_bg = torch.linalg.cholesky(Q_bg + 1e-6 * I_bg)
+
+    # 3. Day-0 train üzerinde Jensen hız eşlemesi (dp_corr)
+    dp_corr = torch.zeros(C, dtype=torch.float64)
+    if match_rate:
+        n_cal = min(T, 15000)
+        g_cal = torch.Generator().manual_seed(99)
+        h_s = torch.zeros(q_use, dtype=torch.float64)
+        bg_sim = torch.empty(n_cal, C, dtype=torch.float64)
+        for k in range(n_cal):
+            h_s = A_bg @ h_s + Lq_bg @ torch.randn(q_use, generator=g_cal, dtype=torch.float64)
+            bg_sim[k] = h_s @ V_bg.T
+        eta_tot = eta_tr[:n_cal] + float(bg_scale) * bg_sim
+        lam_sim = torch.exp(eta_tot.clamp(-10.0, 8.0)).mean(0)
+        rate_real = N[:n_cal].mean(0)
+        dp_corr = torch.log(rate_real.clamp(min=1e-6) / lam_sim.clamp(min=1e-6)).clamp(-1.5, 1.5)
+
+    return Brain(
+        A=A_bg.float(), Lq=Lq_bg.float(), Cp=V_bg.float(), Bv=torch.zeros(C, D),
+        dp=dp_corr.float(), null=null.float(), step=step, acc_sd=acc_sd.float(),
+        mode="causal_mlp_lds", rho_a=rho, lead_blocks=lead,
+        mlp_layers=mlp_layers, feat_mu=feat_mu.float(), feat_sd=feat_sd.float(),
+        causal_lags=lags, bg_scale=float(bg_scale),
+    )
+
+
 def fit_brain(wm: WMParams, z_tr: torch.Tensor, n_tr: torch.Tensor, y_tr: torch.Tensor, J: torch.Tensor, l2: float,
               iters: int, mode: str = "legacy", ridge_a: float = 0.2, ridge_b: float = 1e-3,
               use_accel: bool = False, lead_blocks: int | str = 0, max_rho: float = 0.95,
-              q_scale: float = 1.0, match_rate: bool = True) -> Brain:
+              q_scale: float = 1.0, match_rate: bool = True,
+              causal_lags: tuple[int, ...] = (0, -2, -4, -6, -8, -10, -12, -15),
+              mlp_hidden: int = 128, mlp_epochs: int = 250, mlp_lr: float = 3e-3, mlp_wd: float = 1e-3,
+              mlp_dropout: float = 0.1, mlp_batch: int = 2048, q_bg: int = 12, bg_scale: float = 0.5,
+              bg_max_rho: float = 0.96) -> Brain:
     """Day-0 train: z [n, C], sayım [n, C], standart hız [n, D]; J [D, C] (sensör referansındaki dekoder türevi).
 
-    mode = "legacy":        mevcut bağımsız h + doğrudan B_v·c_k modeli.
-    mode = "latent_driven": Seçenek B (h_{k+1} = A_h h_k + B_h u_k + w_k, log λ_k = C_p(h_k + μ_h) + d_p).
+    mode = "legacy":         bağımsız h + doğrudan B_v·c_k modeli.
+    mode = "latent_driven":  Seçenek B (h_{k+1} = A_h h_k + B_h u_k + w_k, log λ_k = C_p(h_k + μ_h) + d_p).
+    mode = "causal_mlp_lds": Seçenek C (nedensel doğrusal olmayan Poisson MLP + artık arkaplan LDS).
     Tüm uydurma yalnız Day-0 train verisinden yapılır (SNN'e erişim yok).
     """
+    train_dev = z_tr.device
     p = wm.to(torch.device("cpu"), torch.float64)
     Y = block_avg(z_tr.double().cpu(), p.step)                               # [T, C]
     N = block_sum(n_tr.double().cpu(), p.step)                               # [T, C]
     V = block_avg(y_tr.double().cpu(), p.step)                               # [T, D]
-    hp, hf = filter_seq(Y, p.A, p.C, p.d, p.Kf)                              # [T, q]
-    q = p.q
     Jd = J.double().cpu()
     null = torch.eye(Jd.shape[1], dtype=torch.float64) - torch.linalg.pinv(Jd) @ Jd
+    if mode == "causal_mlp_lds":
+        return _fit_causal_mlp_lds(
+            Y, N, V, null, p.step, tuple(causal_lags), lead_blocks, mlp_hidden, mlp_epochs,
+            mlp_lr, mlp_wd, mlp_dropout, mlp_batch, q_bg, bg_scale, bg_max_rho, match_rate, train_dev,
+        )
+    hp, hf = filter_seq(Y, p.A, p.C, p.d, p.Kf)                              # [T, q]
+    q = p.q
     if mode == "legacy":
         W, d = fit_poisson_readout(torch.cat([hp, V], 1), N, l2, iters)
         Lq = torch.linalg.cholesky(p.Q + 1e-9 * torch.eye(q, dtype=torch.float64))
@@ -93,7 +243,7 @@ def fit_brain(wm: WMParams, z_tr: torch.Tensor, n_tr: torch.Tensor, y_tr: torch.
         return Brain(p.A.float(), Lq.float(), W[:, :q].float(), W[:, q:].float(), d.float(), null.float(),
                      p.step, mode="legacy", rho_a=rho, lead_blocks=0)
     if mode != "latent_driven":
-        raise ValueError(f"bilinmeyen sim beyin modu: {mode!r} (izinli: 'legacy', 'latent_driven')")
+        raise ValueError(f"bilinmeyen sim beyin modu: {mode!r} (izinli: 'legacy', 'latent_driven', 'causal_mlp_lds')")
 
     # Seçenek B: log λ_k = C_p h_k + d_p (h_k = sonsal gizil, doğrudan B_v yok)
     H = hf                                                                   # [T, q]
@@ -167,6 +317,16 @@ def fit_brain_from_cfg(wm: WMParams, z_tr: torch.Tensor, n_tr: torch.Tensor, y_t
         max_rho=float(bc.get("max_rho", 0.95)),
         q_scale=float(bc.get("q_scale", 1.0)),
         match_rate=bool(bc.get("match_rate", True)),
+        causal_lags=tuple(int(x) for x in bc.get("causal_lags", (0, -2, -4, -6, -8, -10, -12, -15))),
+        mlp_hidden=int(bc.get("mlp_hidden", 128)),
+        mlp_epochs=int(bc.get("mlp_epochs", 250)),
+        mlp_lr=float(bc.get("mlp_lr", 3e-3)),
+        mlp_wd=float(bc.get("mlp_wd", 1e-3)),
+        mlp_dropout=float(bc.get("mlp_dropout", 0.1)),
+        mlp_batch=int(bc.get("mlp_batch", 2048)),
+        q_bg=int(bc.get("q_bg", 12)),
+        bg_scale=float(bc.get("bg_scale", 0.5)),
+        bg_max_rho=float(bc.get("bg_max_rho", 0.96)),
     )
 
 
@@ -318,16 +478,25 @@ class SimSpec:
     fb_noise: float
     null_noise: float
     tau_v: int
+    y_to_mm_s: float = 250.0              # s0.y birimi → mm/s çarpanı (mm_per_step: 1000/dt_ms, mm_per_s: 1.0)
+    intent_smooth_ms: float = 0.0         # > 0: kapalı döngü kullanıcı niyetinde efektör yumuşatma zaman sabiti (ms)
 
     @staticmethod
     def make(cfg: dict[str, Any], vis_ms: float | None = None, seconds: float | None = None) -> "SimSpec":
-        s, dt = cfg["v9"]["sim"], cfg["time"]["dt_ms"]
+        s, dt = cfg["v9"]["sim"], float(cfg["time"]["dt_ms"])
         st = lambda ms_: int(round(float(ms_) / dt))                         # noqa: E731
+        y_unit = str(s.get("y_unit", "mm_per_step"))
+        if y_unit == "mm_per_step":
+            y_to_mm_s = 1000.0 / dt
+        elif y_unit == "mm_per_s":
+            y_to_mm_s = 1.0
+        else:
+            raise ValueError(f"bilinmeyen v9.sim.y_unit: {y_unit!r} (izinli: 'mm_per_step', 'mm_per_s')")
         return SimSpec(float(seconds if seconds is not None else s["seconds"]), dt, float(s["target_radius_mm"]),
                        st(s["hold_ms"]), float(s["acceptance_mm"]), st(1000.0 * float(s["trial_timeout_s"])),
                        st(vis_ms if vis_ms is not None else s["visual_delay_ms"][0]), dict(s["plm"]), dict(s["lqg"]),
                        float(s["refit"]["speed_mm_s"]), float(s["feedback_noise"]), float(s["null_noise"]),
-                       st(s["tau_v_ms"]))
+                       st(s["tau_v_ms"]), y_to_mm_s, float(s.get("intent_smooth_ms", 0.0)))
 
 
 class User:
@@ -396,8 +565,17 @@ def simulate(model: V2Model, refs: V9Refs, brain: Brain, cfg: dict[str, Any], pr
     st = _StreamV9(model, conds, refs, cfg, primate, n_steps, n_steps // ch, dev, y_mu, y_sd, sensors)
     user = User(user_kind, sp, g)
     q = brain.A.shape[0]
+    C_n = brain.dp.shape[0]
+    D_n = int(y_mu.shape[0])
     h = torch.zeros(q)
-    prev_c = torch.zeros(2)
+    prev_c = torch.zeros(D_n)
+    u_filt = torch.zeros(D_n)
+    a_u = math.exp(-sp.dt_ms / sp.intent_smooth_ms) if sp.intent_smooth_ms > 0.0 else 0.0
+    hist_frames: deque[torch.Tensor] | None = None
+    if brain.mode == "causal_mlp_lds" and brain.mlp_layers is not None:
+        max_lag = max(abs(lg) for lg in brain.causal_lags) if brain.causal_lags else 0
+        f0_dim = _kin_frame(torch.zeros(D_n), torch.zeros(D_n)).shape[0]
+        hist_frames = deque([torch.zeros(f0_dim) for _ in range(max_lag + 1)], maxlen=max_lag + 1)
     cursor, target = torch.zeros(2), _new_target(sp, g)
     hold, t_trial, hits, acq_times = 0, 0, 0, []
     trial_start = 0
@@ -406,22 +584,43 @@ def simulate(model: V2Model, refs: V9Refs, brain: Brain, cfg: dict[str, Any], pr
     smooth = torch.zeros(2)
     a_sm = math.exp(-sp.dt_ms / smooth_ms) if smooth_ms > 0 else 0.0
     preds, intents, curs, tgts, cnts, zs, sigs = [], [], [], [], [], [], []
-    loglam_drift = torch.zeros(brain.Cp.shape[0])
-    lam_blk = None
+    loglam_drift = torch.zeros(C_n)
+    lam_blk = torch.zeros(C_n)
     onset = int(float(v9["inject"]["onset_frac"]) * n_steps)
+    lead_steps = brain.lead_blocks * brain.step if brain.mode == "causal_mlp_lds" else 0
     for c in range(n_steps // ch):
         T = dict(st.S)
         for i in range(ch):
             t = c * ch + i
             if intent_seq is not None:
-                c_std = intent_seq[t % intent_seq.shape[0]].to(dev)
+                n_seq = intent_seq.shape[0]
+                c_std = intent_seq[t % n_seq].to(dev)
+                if lead_steps > 0:
+                    c_brain_std = intent_seq[min((t % n_seq) + lead_steps, n_seq - 1)].to(dev)
+                else:
+                    c_brain_std = c_std
             else:
                 c_mm = user.intent(cursor, target)
-                c_std = (c_mm.to(dev) - y_mu) / y_sd
+                if a_u > 0.0:
+                    u_filt = a_u * u_filt + (1.0 - a_u) * c_mm
+                    c_eff = u_filt
+                else:
+                    c_eff = c_mm
+                c_std = (c_eff.to(dev) / sp.y_to_mm_s - y_mu) / y_sd
+                c_brain_std = c_std
             if t % brain.step == 0:                                          # gizil ve oran (WM bloğu)
-                c_cpu = c_std.cpu()
-                xi = brain.null @ torch.randn(brain.Cp.shape[0], generator=g) * sp.null_noise
-                if brain.mode == "latent_driven" and brain.Bh is not None:
+                c_cpu = c_brain_std.cpu()
+                xi = brain.null @ torch.randn(C_n, generator=g) * sp.null_noise if sp.null_noise > 0.0 else 0.0
+                if brain.mode == "causal_mlp_lds" and brain.mlp_layers is not None and hist_frames is not None:
+                    acc = (c_cpu - prev_c) / brain.acc_sd if brain.acc_sd is not None else (c_cpu - prev_c)
+                    prev_c = c_cpu.clone()
+                    hist_frames.append(_kin_frame(c_cpu, acc))
+                    feat = torch.cat([hist_frames[-1 + lg] for lg in brain.causal_lags], dim=0)
+                    eta_mot = _mlp_forward((feat - brain.feat_mu) / brain.feat_sd, brain.mlp_layers)
+                    h = brain.A @ h + brain.Lq @ torch.randn(q, generator=g)
+                    bg = brain.bg_scale * (brain.Cp @ h) if brain.bg_scale > 0.0 else 0.0
+                    lam_blk = eta_mot + bg + brain.dp + xi
+                elif brain.mode == "latent_driven" and brain.Bh is not None:
                     u_blk = torch.cat([c_cpu, (c_cpu - prev_c) / brain.acc_sd]) if brain.acc_sd is not None else c_cpu
                     prev_c = c_cpu.clone()
                     h = brain.A @ h + brain.Bh @ u_blk + brain.Lq @ torch.randn(q, generator=g)
@@ -432,7 +631,7 @@ def simulate(model: V2Model, refs: V9Refs, brain: Brain, cfg: dict[str, Any], pr
                     lam_blk = brain.Cp @ h + brain.Bv @ c_cpu + brain.dp + xi
             if drift_fn is not None and t >= onset:
                 loglam_drift = drift_fn(t - onset, loglam_drift)
-            lam = torch.exp((lam_blk + loglam_drift).clamp(max=10.0)) / brain.step
+            lam = torch.exp((lam_blk + loglam_drift).clamp(min=-10.0, max=10.0)) / brain.step
             n = torch.poisson(lam, generator=g).to(dev)
             z = (torch.sqrt(n + float(cfg["encoder"]["anscombe_c"])) - refs.enc_mu) / refs.enc_sd
             dd = refit_direction(cursor.view(1, 2), target.view(1, 2), float(cfg["refit"]["damp_radius_mm"]),
@@ -443,7 +642,7 @@ def simulate(model: V2Model, refs: V9Refs, brain: Brain, cfg: dict[str, Any], pr
             st.bb.v, st.bb.i_syn, st.bb.s = T["bb_v"], T["bb_i"], T["bb_s"]
             st._step(T, i)
             v_std = st.O["pred"][i]                                          # [E, D]
-            v_mm = (v_std[drive] * y_sd + y_mu).cpu()
+            v_mm = (v_std[drive] * y_sd + y_mu).cpu() * sp.y_to_mm_s
             smooth = a_sm * smooth + (1.0 - a_sm) * v_mm if a_sm > 0 else v_mm
             vout = gain * smooth
             user.record(vout)

@@ -472,3 +472,63 @@ def test_sim_option_b_brain_and_calibration_metrics(world: dict) -> None:
     assert math.isfinite(st["rate_ratio"]) and math.isfinite(st["cov_frob_rel_err"])
     ls = lag_scan_r2(o["pred"][:500, 0], o["intent"][:500], dt_ms=4.0)
     assert math.isfinite(ls["r2_zero"]) and ls["r2_best"] >= ls["r2_zero"] - 1e-6
+
+
+def test_sim_unit_conversion_mm_per_step(world: dict) -> None:
+    """250× birim düzeltmesi: NeuroBench mm/4ms ölçeğinde c_std patlamaz ve imleç doğru mm/s hızıyla ilerler."""
+    from src.v2.sim import SimSpec, fit_brain, simulate
+    cfg = copy.deepcopy(world["cfg"])
+    sp_step = SimSpec.make(cfg, seconds=1.0)
+    assert sp_step.y_to_mm_s == pytest.approx(250.0)
+    cfg_mms = copy.deepcopy(cfg)
+    cfg_mms["v9"]["sim"]["y_unit"] = "mm_per_s"
+    assert SimSpec.make(cfg_mms, seconds=1.0).y_to_mm_s == pytest.approx(1.0)
+
+    pr0, s0 = world["pr0"], world["s0"]
+    tr = s0.split("train")
+    brain = fit_brain(world["refs"].wm, pr0.z[tr], pr0.counts[tr], pr0.y[tr], world["refs"].sensor.J, 1e-2, 5)
+    A0 = [parse_cond("A", cfg)]
+    y_mu = torch.zeros(D)
+    y_sd = torch.full((D,), 0.2)                                             # gerçek Indy/Loco mm/4ms ölçeği
+    o = simulate(world["m"], world["refs"], brain, cfg, "indy", A0, "plm", sp_step, 0, y_mu, y_sd, drive=0)
+    assert float(o["intent"].abs().max()) < 15.0                             # eski bug: ~1000 σ
+    # İmleç adımı Δcursor = dt_s * (v_std * y_sd * 250) = v_std * y_sd (mm/adım)
+    dcur = o["cursor"][1:] - o["cursor"][:-1]
+    v_step = o["pred"][1:, 0] * y_sd + y_mu
+    assert torch.allclose(dcur, v_step, atol=1e-4)
+
+
+def test_sim_causal_mlp_lds_fit_and_causality(world: dict) -> None:
+    """Seçenek C (causal_mlp_lds): Day-0 train uydurma, kapalı/açık döngü sonluluk ve kesin nedensellik değişmezi."""
+    from src.v2.sim import SimSpec, fit_brain_from_cfg, lag_scan_r2, simulate, spike_stats_compare
+    cfg = copy.deepcopy(world["cfg"])
+    pr0, s0 = world["pr0"], world["s0"]
+    tr, va = s0.split("train"), s0.split("val")
+    ov = {"mode": "causal_mlp_lds", "mlp_hidden": 16, "mlp_epochs": 15, "lead_blocks": 0, "bg_scale": 0.5, "q_bg": 4}
+    brain = fit_brain_from_cfg(world["refs"].wm, pr0.z[tr], pr0.counts[tr], pr0.y[tr], world["refs"].sensor.J, cfg,
+                               override=ov)
+    assert brain.mode == "causal_mlp_lds" and brain.mlp_layers is not None and len(brain.mlp_layers) == 3
+    assert brain.rho_a <= 0.96 + 1e-4 and all(lg <= 0 for lg in brain.causal_lags)
+
+    sp = SimSpec.make(cfg, seconds=2.0)
+    A0 = [parse_cond("A", cfg)]
+    # 1. Açık döngü kesin nedensellik: t >= 250 değişikliği t < 250 sayımlarını etkilemez
+    y1 = pr0.y[va][:500].clone()
+    y2 = y1.clone()
+    y2[250:] = y2[250:] * 3.0 + 2.0
+    o1 = simulate(world["m"], world["refs"], brain, cfg, "indy", A0, "plm", sp, 7, pr0.y_mu, pr0.y_sd, intent_seq=y1)
+    o2 = simulate(world["m"], world["refs"], brain, cfg, "indy", A0, "plm", sp, 7, pr0.y_mu, pr0.y_sd, intent_seq=y2)
+    assert torch.equal(o1["counts"][:250], o2["counts"][:250])
+    assert not torch.equal(o1["counts"][250:], o2["counts"][250:])
+
+    # 2. Kapalı döngü + spike istatistikleri sonluluk
+    oc = simulate(world["m"], world["refs"], brain, cfg, "indy", A0, "plm", sp, 7, pr0.y_mu, pr0.y_sd, drive=0)
+    assert torch.isfinite(oc["pred"]).all() and math.isfinite(oc["stability"]["cursor_max_r_mm"])
+    st = spike_stats_compare(pr0.counts[va][:500], o1["counts"][:500], dt_ms=4.0, block_steps=brain.step, long_steps=25)
+    ls = lag_scan_r2(o1["pred"][:500, 0], o1["intent"][:500], dt_ms=4.0)
+    assert math.isfinite(st["rate_ratio"]) and math.isfinite(ls["r2_zero"])
+
+    # 3. Pozitif gecikmeli causal_lags reddedilir
+    with pytest.raises(ValueError):
+        fit_brain_from_cfg(world["refs"].wm, pr0.z[tr], pr0.counts[tr], pr0.y[tr], world["refs"].sensor.J, cfg,
+                           override={**ov, "causal_lags": [1, 0, -2]})

@@ -313,11 +313,13 @@ def main() -> None:
                       f"max_r={st_c['cursor_max_r_mm']:.0f}mm", flush=True)
             sim_cache[vn] = {"n_sim": n_sim, "p_sim": p_sim, "plm": plm_out}
 
-        # Anti-inverse-crime seçim: SADECE latent_driven adaylar içinde, ıraksamayan ve en düşük spike_loss'a sahip olan
+        # Anti-inverse-crime seçim: öncelikle causal_mlp_lds (yoksa latent_driven) adayları içinde,
+        # ıraksamayan ve en düşük spike_loss'a sahip olan (SNN R²'si seçime GİRMEZ!)
         plm_rmax = {r["variant"]: r["cursor_max_r_mm"] for r in closed_rows if r["user"] == "plm"}
-        cands = [r for r in open_rows if r["mode"] == "latent_driven" and plm_rmax.get(r["variant"], 0.0) < 500.0]
+        pref_mode = "causal_mlp_lds" if any(r["mode"] == "causal_mlp_lds" for r in open_rows) else "latent_driven"
+        cands = [r for r in open_rows if r["mode"] == pref_mode and plm_rmax.get(r["variant"], 0.0) < 500.0]
         if not cands:
-            cands = [r for r in open_rows if r["mode"] == "latent_driven"] or open_rows
+            cands = [r for r in open_rows if r["mode"] == pref_mode] or open_rows
         best_row = min(cands, key=lambda r: r["spike_loss"])
         best_name = str(best_row["variant"])
 
@@ -336,7 +338,7 @@ def main() -> None:
         md = _summarize_md(primate, r2_real_10, r2_real_full, lag_real, open_rows, closed_rows, gain_rows, best_name)
         best_payload = {
             "primate": primate, "backbone": a.backbone_tag, "variant": best_name,
-            "selection_rule": "min spike_loss among non-divergent latent_driven candidates (no SNN R2 tuning)",
+            "selection_rule": f"min spike_loss among non-divergent {pref_mode} candidates (no SNN R2 tuning)",
             "r2_real_10s": r2_real_10, "r2_real_full": r2_real_full,
             "r2_sim_10s": best_row["r2_10s"], "r2_sim_full": best_row["r2_full"],
             "best_lag_ms": best_row["best_lag_ms"], "spike_loss": best_row["spike_loss"],

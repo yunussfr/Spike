@@ -2,8 +2,31 @@
 
 Her gün sonunda güncellenir. En yeni gün en üstte.
 
-**Şu an:** Faz V9 F0–F4 ve ilk F5 tamamlandı (KR-057), F5 hata düzeltmeleri ve Bölüm 2 eklendi (KR-058). **2026-12-04:** Bölüm 2 yapısal teşhis ve kalibrasyon paketi eklendi (`docs/V9_Bolum2_Teshis_ve_Kalibrasyon.md`): (1) HMM/NIS–KF–BF 4 yapısal dinamik teşhisi + kalıcı çözümler (`damp_rate`, PSD-koruyucu `p_max` $D P D$ tavanı, `qs_decay`, 1 Hz `tr(P)/‖Δ‖/qs/‖Δ_s‖` telemetrisi), (2) F7 sanal beyin Seçenek B (`h_{k+1} = A_h h_k + B_h u_k + w`) + inverse-crime korumalı spike istatistikleri kalibrasyonu + 10 s açık döngü ve kapalı döngü kararlılık denetimi, (3) hepsi elle değişiklik gerektirmeyen tek Colab defterinde (`notebooks/v9_teshis_ve_bolum2.ipynb`).
-**Açık kararlar:** `v9_teshis_ve_bolum2.ipynb` Colab çıktıları incelendikten sonra KF stabilizasyonu ve Seçenek B beyin kararı KR'ye işlenecek; kalan `f5r` bitince kesin `configs/v2_v9_prereg.yaml` hash kaydı (F6 öncesi). Dryad ertelendi (KR-053). Loco KV7 ihlali raporlanıyor.
+**Şu an:** Faz V9 F0–F5r + **Bölüm 2 (Aşama 1 KF/HMM teşhis + Aşama 2 Seçenek C & 250× birim düzeltmesi + Aşama 3 F7/K6)** tamamlandı (KR-057–KR-059). Google Drive (`Spike_colab`) kontrolünde Bölüm 1 final hattının (`f5r`, `seed 0–4` rapor eğitimi, `F6 TEST + EK`, ön kayıt `sha256: ea207bd6…`) Colab'da tamamlanmış olduğu ve final tablolarının (`runs/colab_v9/v9_tablolar/{f5r_indy-loco,f6_indy-loco_test,f6_indy-loco_ext}/table_v9.md`) hazır olduğu doğrulandı. Yerel yeniden koşu / doğrulama hattı `scripts/run_v9_final.ps1` olarak hazırlandı.
+**Açık kararlar:** Drive'daki tamamlanmış `F6 TEST + EK` sonuçları resmen onaylanıp `KR-060` + `results/v9/` olarak dondurulacak mı, yoksa `scripts/run_v9_final.ps1` ile yerel yeniden koşu / çoklu-seed F7 mi yapılacak? Dryad ertelendi (KR-053). Loco KV7 ihlali raporlanıyor.
+
+---
+
+## 2026-12-05/08 — Bölüm 2 tamamlandı (KR-059): KF stabilizasyonu, Seçenek C sanal beyin & F7/K6 + Drive F6 tespiti
+
+**Yaptıklarım**
+- [x] **Aşama 1 — KF / HMM / BF 5 dk Yapısal Teşhis (`seed = 100`, `v8`, Indy + Loco, GPU):**
+  - H1 (kovaryans şişmesi) ve H3 (HMM `true_return` takılması: Indy %100, Loco %66,7) doğrulandı; H2 (`qs` geri beslemesi: `qs_max = 1,00`) çürütüldü.
+  - `q1e-6_damp_pcap` şişmeyi tamamen kesti (`tr(P)` Indy `0,079` `2/1=0,21`, Loco `0,070` `2/1=0,47`; `true_return R²_post` Indy `0,590 → 0,736`, Loco `0,206 → 0,411`; Indy `false_calm BF 0,594 > BFCalm 0,546`).
+- [x] **Aşama 2 — Sanal Beyin Kök Neden Teşhisi (T1–T5), 250× Birim Düzeltmesi ve Seçenek C (`causal_mlp_lds`):**
+  - Eski Seçenek B'nin `60 s R² ≈ 0,00` vermesinin 5 kök nedeni (ARX yutması, Loco FA darboğazı, doğrusal olmayan M1 kodlaması, korelasyonlu arkaplan, **250× `s0.y` `mm/4 ms` vs `mm/s` birim hatası**) bulundu.
+  - `src/v2/sim.py`, `configs/v2_v9.yaml`, `experiments/v2_v9_sim_calibrate.py`, `tests/v2/test_v9.py` (20/20 test yeşil) ve `docs/V9_Bolum2_Teshis_ve_Kalibrasyon.md` §4 güncellendi.
+  - Tam Aşama 2 kalibrasyonunda (`60 s / 30 s`) **7/7 GO**: iki hayvanda da SNN'siz seçilen **`c_mlp_h128_bg0.8`** (`Indy 60 s R² = 0,627`, `plm 20,0 hits/dk`; `Loco 60 s R² = 0,630`, `plm 30,0 hits/dk`, `TO %0`).
+- [x] **Aşama 3 — F7 Kapalı Döngü & K6 Kapısı (`seed = 100`, `v8`, `c_mlp_h128_bg0.8` + `q1e-6_damp_pcap`):**
+  - **Indy `K6 GEÇTİ`:** `SimD9L` `none` (`16,17 → 26,75`, `+%65`), `gain_walk` (`15,50 → 25,50`, `+%65`) ve `rate_drop` (`4,42 → 15,50 hits/dk`, **`3,5×`**) senaryolarında güçlü kazanç sağladı; `tr(P) = 0,36–0,64` şişmesiz. `SimD9R` (`1–3 hits/dk`) zayıf, `efference` nötr (`−0,0026 bps`).
+  - **Loco `K6 KALDI`:** `0 ms` ve `100 ms` `27,0 == 27,0` tam beraberlik (`gain_interior = True`, `smooth_interior = False`, `offline_online_reversal = False`). `rate_drop`'ta `A 5,50 → SimD9L 6,83`; `none`/`gain_walk`'ta `SimD9L` (`18,6 / 18,0`) `A`'nın (`21,5 / 23,6`) gerisinde; `tr(P) = 0,053` şişmesiz.
+- [x] **KR-059 kaydı ve Final Hattı Hazırlığı:**
+  - `docs/Decision.md` (KR-059), `docs/PhasesV2.md`, `CLAUDE.md` güncellendi.
+  - Drive (`Spike_colab`) kontrolünde `f5r`, `seed 0–4` rapor eğitimi ve `F6 TEST + EK` koşularının zaten bitmiş olduğu tespit edildi; `f5r_indy-loco`, `f6_indy-loco_test`, `f6_indy-loco_ext` tabloları ve kesin `v2_v9_prereg_drive.yaml` (`sha256: ea207bd6…`) yerele indirildi.
+  - Yerel çalıştırılabilir final hattı `scripts/run_v9_final.ps1` oluşturuldu ve `-DryRun` ile doğrulandı.
+
+**Açık**
+- Kullanıcı kararı: Drive'daki bitmiş `F6 TEST + EK` sonuçlarını resmen `KR-060` + `results/v9/` olarak işlemek ve/veya `scripts/run_v9_final.ps1` ile yerel yeniden koşu / çoklu-seed F7 çalıştırmak.
 
 ---
 

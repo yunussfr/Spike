@@ -71,3 +71,14 @@ Tüm bu ölçümler için kullanıcıya **tek bir defter** verilmiştir: **`note
    - `kf_diag_<primat>.md`, `kf_diag_traces_<primat>.png`, `kf_best_<primat>.json`
    - `sim_calib_<primat>.md`, `sim_calib_<primat>.png`, `sim_best_brain_<primat>.json`
    - `sim_table_<primat>.md`
+
+---
+
+## 4. Güncelleme — Aşama 2 Bulguları, 250× Birim Düzeltmesi ve Seçenek C (`causal_mlp_lds`)
+
+İlk Aşama 2 koşuları ve kontrollü T1–T5 kesit testleri (Indy & Loco, `seed=100`) Seçenek B'nin (`latent_driven`) neden `R² ≈ 0,01` ve kapalı döngü `hits/dk ≈ 0` verdiğini beş kök nedenle kanıtlamıştır:
+1. **Tek-adım ARX yutması:** Otokorelasyonlu $A_h$ motor girişini $B_h u_k$ ezmekteydi (`state SNR = 0,043` Indy, `0,0009` Loco).
+2. **Gözetimsiz WM darboğazı:** Loco'da `wm_loco (fa, q=12)` motor alt-uzayını kaçırıyordu (`0,672 → 0,264`; motor alt-uzayıyla `0,597`).
+3. **Doğrusal olmayan M1 kodlaması & öncülük:** Hız büyüklüğü (`‖v‖`), kuadratik yön terimleri, ivme ve fizyolojik motor öncülüğüne (`+100 ms`) hizalı %100 nedensel 2 katmanlı Poisson MLP (SNN'e erişmeden!) açık döngüyü `0,767` (Indy) / `0,660` (Loco) bandına çıkardı; artık korelasyonlu düşük-rank arkaplan LDS'i + Jensen oran eşlemesi eklendiğinde hem spike istatistikleri gerçeğe oturdu hem de SNN `R²` sağlıklı bantta (`0,705` / `0,611`) kaldı.
+4. **250× birim hatası (`src/v2/sim.py`):** NeuroBench `s0.y` etiketi `mm / 4 ms adım` birimindeyken (`dpos/dt ÷ s0.y = 250,0×`), `simulate()` bunu `mm / s` varsayıp girişi 250× büyütüyor ve imleci 250× yavaş sürüyordu. `v9.sim.y_unit: mm_per_step` ile düzeltildi.
+5. **Kapalı döngü niyet yumuşatması (`v9.sim.intent_smooth_ms: 60.0`):** `User.intent`'in 4 ms beyaz gürültü türevini yumuşatarak kapalı döngü hedef edinimini kararlı hâle getirdi (`18–32 hits/dk`, `eff 0,80–0,86`, K6 iç tepe).
