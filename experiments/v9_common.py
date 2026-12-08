@@ -93,14 +93,21 @@ def get_refs(cfg: dict[str, Any], model: V2Model, ss: Sessions, seed: int, tag: 
     path = rd / f"refs_{ss.primate}_{tag}_seed{seed}.pt"
     wm_file = load_wm(cfg, ss.primate)
     sig = None if wm_file is None else [wm_file.method, wm_file.q, wm_file.step]
+    rc = cfg["v9"]["readout"]
+    ro_sig = [int(rc["n_drift"]), max(int(rc["k"]), max(int(x) for x in rc["k_grid"])), float(rc["ridge"])]
     refs = V9Refs.load(path, ss.dev) if (path.exists() and not rebuild) else None
-    if refs is not None and refs.meta.get("wm_sig") != sig:                   # F1 WM'yi değiştirdi → yeniden kur
-        refs = None
+    if refs is not None:
+        old_ro = refs.meta.get("ro_sig")
+        ro_mismatch = (old_ro != ro_sig) if old_ro is not None else (ro_sig != [8, 128, 1.0])
+        if refs.meta.get("wm_sig") != sig or ro_mismatch:                    # WM veya alt-uzay (n_drift/k) değişti → yeniden kur
+            refs = None
     if refs is None:
         pr0 = ss.prep(ss.roles.day0)
         pres = [ss.prep(n) for n in ss.roles.pre]
         refs = build_refs(model, cfg, ss.primate, pr0, pres, wm_file)
         refs.meta["wm_sig"] = sig
+        refs.meta["ro_sig"] = ro_sig
+        refs.meta["n_drift"] = int(rc["n_drift"])
         refs.save(path)
         (rd / f"refs_{ss.primate}_{tag}_seed{seed}.json").write_text(json.dumps(jsonable(refs), indent=1, ensure_ascii=False),
                                                                      encoding="utf-8")

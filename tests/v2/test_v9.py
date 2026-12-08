@@ -532,3 +532,58 @@ def test_sim_causal_mlp_lds_fit_and_causality(world: dict) -> None:
     with pytest.raises(ValueError):
         fit_brain_from_cfg(world["refs"].wm, pr0.z[tr], pr0.counts[tr], pr0.y[tr], world["refs"].sensor.J, cfg,
                            override={**ov, "causal_lags": [1, 0, -2]})
+
+
+def test_v9_refs_cache_respects_n_drift(world: dict, tmp_path: Path) -> None:
+    """get_refs önbelleği n_drift değişimini (ÖN alt-uzayı vs yalnız Day-0 PCA) algılayıp yeniden kurar."""
+    from experiments.v9_common import get_refs
+
+    class _DummySS:
+        def __init__(self) -> None:
+            self.primate = "indy"
+            self.dev = DEV
+            self.roles = type("R", (), {"day0": "d0", "pre": ["pre0"]})()
+
+        def prep(self, name: str):
+            return world["pr0"] if name == "d0" else world["prk"]
+
+    ss = _DummySS()
+    cfg2 = copy.deepcopy(world["cfg"])
+    cfg2["v9"]["refs_dir"] = str(tmp_path)
+    cfg2["v9"]["readout"]["n_drift"] = 2
+    r2 = get_refs(cfg2, world["m"], ss, 100, "v8")
+    assert r2.meta["n_drift"] == 2 and r2.meta["ro_sig"][0] == 2
+
+    cfg0 = copy.deepcopy(cfg2)
+    cfg0["v9"]["readout"]["n_drift"] = 0
+    r0 = get_refs(cfg0, world["m"], ss, 100, "v8")
+    assert r0.meta["n_drift"] == 0 and r0.meta["ro_sig"][0] == 0
+    # ÖN kayma yönleri çıkarılınca alt-uzay matrisi U gerçekten değişmeli
+    assert float((r2.U - r0.U).norm()) > 1e-3
+
+
+def test_wiener_rls_causality_and_prequential() -> None:
+    """500 ms gecikmeli RLS kesin nedenseldir ve doğrusal kaymada donuk Wiener'i geçer."""
+    from experiments.v2_v9_wiener_rls import run_delayed_rls
+    from src.v2.metrics import r2_neurobench
+
+    torch.manual_seed(11)
+    T, M, D, d = 600, 12, 2, 25
+    Z = torch.randn(T, M, dtype=torch.float64)
+    Z[:, -1] = 1.0
+    W_day0 = torch.randn(M, D, dtype=torch.float64) * 0.3
+    W_dayk = W_day0 + torch.randn(M, D, dtype=torch.float64) * 0.6
+    Y = Z @ W_dayk + 0.05 * torch.randn(T, D, dtype=torch.float64)
+
+    # 1. Kesin nedensellik: t >= 300 etiket değişikliği t < 300 + d tahminlerini değiştirmemeli
+    Y2 = Y.clone()
+    Y2[300:] = Y2[300:] * -5.0 + 10.0
+    p1 = run_delayed_rls(Z, Y, W_day0, d, lam=0.995, p0=1e-2, device=DEV, sym_every=100, dtype=torch.float64)
+    p2 = run_delayed_rls(Z, Y2, W_day0, d, lam=0.995, p0=1e-2, device=DEV, sym_every=100, dtype=torch.float64)
+    assert torch.allclose(p1[: 300 + d], p2[: 300 + d], atol=1e-6)
+    assert not torch.allclose(p1[300 + d :], p2[300 + d :], atol=1e-3)
+
+    # 2. Doğrusal kaymada donuk başlangıç ağırlığını belirgin geçmeli
+    r2_fr = r2_neurobench((Z @ W_day0).float(), Y.float())
+    r2_rls = r2_neurobench(p1, Y.float())
+    assert r2_rls > r2_fr + 0.25

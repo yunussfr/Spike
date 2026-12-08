@@ -367,3 +367,13 @@ v9:
       c_mlp_h128_bg0.8:    {mode: causal_mlp_lds, mlp_hidden: 128, bg_scale: 0.8, lead_blocks: 5, match_rate: true}
       c_mlp_h64_bg0.5:     {mode: causal_mlp_lds, mlp_hidden: 64,  bg_scale: 0.5, lead_blocks: 5, match_rate: true}
       c_mlp_h128_leadauto: {mode: causal_mlp_lds, mlp_hidden: 128, bg_scale: 0.5, lead_blocks: auto, match_rate: true}
+
+  wiener_rls:                # Günler arası doğrusal tabanlar (F6 protokolünde Wiener/Ridge + G0 + 500 ms gecikmeli RLS)
+    block_ms: 20.0
+    n_blocks_grid: [10, 20]  # 200 ms / 400 ms nedensel kutu toplamları (AYAR val'de seçilir)
+    ridge_grid: [1.0e+2, 1.0e+3, 1.0e+4, 1.0e+5, 1.0e+6]
+    rls_lam_grid: [0.9999, 1.0]                          # unutma faktörü (1.0 = unutmasız özyinelemeli ridge)
+    rls_p0_grid: [1.0e-6, 1.0e-5, 1.0e-4, 1.0e-3]        # başlangıç kovaryans ölçeği P_0 = p0·I
+    min_feat_sd: 1.0e-4      # eğitimde sabit/ölü kanalların 1/sd patlamasını önler
+    sym_every: 500           # P simetrileştirme aralığı (adım)
+    chunk: 50000             # çevrimdışı Gram matrisi parça boyutu

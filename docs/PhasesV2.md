@@ -242,7 +242,7 @@ Kurallar:
 
 ---
 
-## Faz V9 — Donuk dünya modeli öğretmenli giriş uyumu, CUSUM → HMM sensör, gecikme telafili Kalman okuma (KR-054–KR-059)  ⏳ F0–F5r ve Bölüm 2 (Aşama 1–3) tamam; Drive'da F6 TEST + EK hazır, KR-060 incelemesi bekliyor (2026-12-08)
+## Faz V9 — Donuk dünya modeli öğretmenli giriş uyumu, CUSUM → HMM sensör, gecikme telafili Kalman okuma (KR-054–KR-060)  ✅ Tamamlandı (2026-12-09)
 
 **Hedef:** Etiketsiz, kanal-yerel giriş plastisitesi (G0 / G1 / G2, donuk Beyincik-WM öğretmenli) ve kalibre sensörle (CUSUM → HMM, eylem başına Bayes kapıları) kapılanan okuma uyumu, günler arası kaymada ve elektrot kaybında R5 / G0'ı, eşlenmiş sabit regülatörleri (P9) ve karıştırılmış regülatörleri (C9) geçiyor mu? Çıta R5 (V8 AYAR Day-k Indy 0,543 / Loco 0,261). Kaynak `docs/spike_v9_mimari.md`; kurallar ARCHITECTURE.md §12.2 (V9 maddeleri), §12.22–§12.28; plan `docs/PlanV9.md`.
 
@@ -271,7 +271,10 @@ Kurallar:
 > - **K4 (Okuma):** **4/4 GEÇTİ** — bayat NLMS 10×–30×'te patladı, `NLMS-dc` kararlı, alt-uzay `KF` her koşulda `NLMS-dc`'yi geçti (`k = 16 → 128` monoton artış).
 > - **F5 & F5r:** Etiketsiz `G0 > R5` (`v8`'de 9/9 oturum, `p_Holm = 0,0156`). `#14` (`v9aug`) Indy'de büyük sıçrama (`A 0,344 → 0,493`, `G0 0,490 → 0,560`, `R5L 0,586 → 0,616`), Loco'da zararlı (`A 0,224 → −0,033`) → F6 planı **Indy `v8 + v9aug`, Loco `v8`**. İki hata (`P9/C9` geri dönüş uyumsuzluğu, `G0L/D9L` `c_phi` patlaması) düzeltildi (`5627ec8`); tam `f5r` doğrulandı (`G0L = D9L`: `Indy@v8 0,598 > R5L 0,586`, `Indy@v9aug 0,622 > R5L 0,616`, `Loco@v8 0,396 > R5L 0,393`).
 > - **Bölüm 2 (2026-12-05/08, `seed = 100`, `v8`, KR-059):** (1) Aşama 1 KF/HMM teşhisi kovaryans şişmesini (H1) ve HMM `true_return` takılmasını (H3) doğruladı; `q1e-6_damp_pcap` şişmeyi tamamen kesti (`tr(P)` Indy `0,079`, Loco `0,070`; `true_return` Indy `0,590 → 0,736`, Loco `0,206 → 0,411`). (2) Aşama 2'de `src/v2/sim.py` 250× fiziksel birim hatası (`mm/4 ms` vs `mm/s`) düzeltildi ve Seçenek C (`causal_mlp_lds`) eklendi; tam kalibrasyonda **7/7 GO** (`c_mlp_h128_bg0.8`: `60 s R²` Indy `0,627` / Loco `0,630`, `plm` `20 / 30 hits/dk`). (3) Aşama 3 F7: **Indy `K6 GEÇTİ`** (`SimD9L` `none` `16,2 → 26,8`, `gain_walk` `15,5 → 25,5`, `rate_drop` `4,4 → 15,5 hits/dk` = **`3,5×`**); **Loco `K6 KALDI`** (`0 ms` ve `100 ms` `27 == 27` berabere, `rate_drop` `5,5 → 6,8`); `SimD9R` iki hayvanda zayıf, `efference` nötr.
-> - **Bölüm 1 Final (Drive `Spike_colab` tespiti, KR-060 bekliyor):** `f5r`, `seed 0–4` rapor eğitimi ve `F6 TEST + EK` Colab'da tamamlanmış (`v2_v9_prereg.yaml sha256: ea207bd6…`); yerel yeniden koşu betiği `scripts/run_v9_final.ps1` hazır.
+> - **Bölüm 1 Final — F6 TEST & EK (`seed 0–4`, `configs/v2_v9_prereg.yaml sha256: ea207bd6…`, `results/v9/`, KR-060):**
+>   - **F6 TEST (`n = 4`):** `A@v8 0,083` · `R5@v8 0,293` (Day-0 bedeli `+0,018`) · **`G0=D9@v8 0,299`** (bedel `+0,008`, `3/4`) · `KF@v8 0,245` (`NLMSdc 0,099`, `SB 0,087`) · **`G0L=D9L@v8 0,395`** (`R5L 0,391`). Indy `#14`: `A 0,061 → 0,208`.
+>   - **F6 EK (`n = 8`):** `A@v8 0,031` · `R5@v8 0,348` · **`G0=D9@v8 0,357`** (`7/8`, `p = 0,0234`, Indy `6/6` `p = 0,0312`) · **`G0L=D9L@v8 0,448`** (`R5L 0,438`). Indy `#14`: `A 0,229 → 0,397`.
+>   - **Hakem kontrolleri (KR-060):** (1) Aynı 4 ms protokolde günler arası doğrusal tabanlara karşı (`experiments/v2_v9_wiener_rls.py`): SNN + `G0` doğrusal `G0+Wiener`'i **`+0,172`** (`0,299 vs 0,127`, TEST) ve **`+0,145`** (`0,357 vs 0,212`, EK); SNN + `G0+KF` doğrusal 500 ms gecikmeli `G0+Wiener+RLS`'yi **`+0,080`** (`0,395 vs 0,315`, TEST) ve **`+0,050`** (`0,448 vs 0,398`, EK; Indy `+0,085` 6/6, Loco EK'de doğrusal `0,245 > SNN 0,191`) geçti. (2) Alt-uzay ablasyonu (`n_drift = 8` vs `n_drift = 0` yalnız Day-0 PCA, `‖U_8 − U_0‖_F ≈ 35,78` 10/10 doğrulandı): `G0L` TEST `0,3953 vs 0,3966`, EK `0,4480 vs 0,4482` → **yalnız Day-0 PCA (`n_drift = 0`) yeterli**.
 
 **Ablasyon kodları:** ARCHITECTURE.md §12.27. **Birincil aile (Holm):** D9 − R5, D9 − G0, D9 − P9, D9 − C9. **İkincil:** G1 − G0, G0 − R5, KF − NLMS-dc, BF − yok (yanlış sakinlik), S-HMM − S-BOC(wm_z).
 

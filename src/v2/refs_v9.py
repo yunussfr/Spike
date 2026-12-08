@@ -106,12 +106,13 @@ def build_refs(model: V2Model, cfg: dict[str, Any], primate: str, pr0: Prepared,
     R0, V0, _ = frozen_traces(model, pr0.x, tr.start, tr.start + pc_steps, 8, burn, every=4)
     W0 = model.readout.w_anchor
     Wpre = []
-    for p in pres:
-        ptr = p.session.split("train")
-        ps = min(ptr.stop - ptr.start, _steps(1000.0 * float(rc["pre_fit_s"]), dt))
-        Rp, _, ip = frozen_traces(model, p.x, ptr.start, ptr.start + ps, 8, burn, every=4)
-        yp = p.y[ip]
-        Wpre.append(ridge_readout(Rp, yp, float(rc["ridge"])).to(dev))
+    if int(rc["n_drift"]) > 0:
+        for p in pres:
+            ptr = p.session.split("train")
+            ps = min(ptr.stop - ptr.start, _steps(1000.0 * float(rc["pre_fit_s"]), dt))
+            Rp, _, ip = frozen_traces(model, p.x, ptr.start, ptr.start + ps, 8, burn, every=4)
+            yp = p.y[ip]
+            Wpre.append(ridge_readout(Rp, yp, float(rc["ridge"])).to(dev))
     k_max = max([int(rc["k"])] + [int(k) for k in rc["k_grid"]])           # akış ilk k sütunu kullanır (KF-k taraması)
     U = fit_subspace(R0, W0, Wpre, k_max, int(rc["n_drift"])).to(dev)
     rbar0 = R0.mean(0)

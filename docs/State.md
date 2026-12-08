@@ -2,8 +2,26 @@
 
 Her gün sonunda güncellenir. En yeni gün en üstte.
 
-**Şu an:** Faz V9 F0–F5r + **Bölüm 2 (Aşama 1 KF/HMM teşhis + Aşama 2 Seçenek C & 250× birim düzeltmesi + Aşama 3 F7/K6)** tamamlandı (KR-057–KR-059). Google Drive (`Spike_colab`) kontrolünde Bölüm 1 final hattının (`f5r`, `seed 0–4` rapor eğitimi, `F6 TEST + EK`, ön kayıt `sha256: ea207bd6…`) Colab'da tamamlanmış olduğu ve final tablolarının (`runs/colab_v9/v9_tablolar/{f5r_indy-loco,f6_indy-loco_test,f6_indy-loco_ext}/table_v9.md`) hazır olduğu doğrulandı. Yerel yeniden koşu / doğrulama hattı `scripts/run_v9_final.ps1` olarak hazırlandı.
-**Açık kararlar:** Drive'daki tamamlanmış `F6 TEST + EK` sonuçları resmen onaylanıp `KR-060` + `results/v9/` olarak dondurulacak mı, yoksa `scripts/run_v9_final.ps1` ile yerel yeniden koşu / çoklu-seed F7 mi yapılacak? Dryad ertelendi (KR-053). Loco KV7 ihlali raporlanıyor.
+**Şu an:** **Faz V9 tamamlandı (KR-054–KR-060).** Kesin ön kayıtlı (`configs/v2_v9_prereg.yaml`, `sha256: ea207bd6…`) **F6 TEST & EK (5 seed)** sonuçları, **Bölüm 2 (KF stabilizasyonu `q1e-6_damp_pcap`, Seçenek C `causal_mlp_lds`, F7/K6)** ve iki hakem kontrol deneyi (**günler arası Wiener/RLS** ve **`n_drift = 8 vs 0` yalnız Day-0 PCA ablasyonu**) tamamlanıp `results/v9/` ve `README.md`'ye işlendi.
+**Açık kararlar:** İsteğe bağlı sonraki adımlar: (1) Bölüm 2 F7'yi 3 seed'e (`100–102`) çıkarmak (`scripts/run_v9_final.ps1 -Phase f7_multi`), (2) nöromorfik verimlilik (SOP/AC/MAC) ve KV7 bant analizi, (3) Dryad (KR-053) veya NoMAD/FALCON tabanları.
+
+---
+
+## 2026-12-08/09 — Faz V9 final kapanışı (KR-060): F6 TEST+EK, Günler Arası Wiener+RLS ve `n_drift = 0` PCA Ablasyonu
+
+**Yaptıklarım**
+- [x] **Resmi F6 TEST & EK aktarımı (`configs/v2_v9_prereg.yaml`, `results/v9/`):**
+  - `F6 TEST` (`n = 4`, `seed 0–4`): `A@v8 0,083` → `R5@v8 0,293` → **`G0=D9@v8 0,299`** (Day-0 bedeli `+0,008` vs `R5 +0,018`, `3/4`) → `KF@v8 0,245` (`NLMSdc 0,099`, `SB 0,087`) → **`G0L=D9L@v8 0,395`** (`R5L 0,391`). Indy `#14`: `A 0,061 → 0,208`.
+  - `F6 EK` (`n = 8`, `seed 0–4`): `A@v8 0,031` → `R5@v8 0,348` → **`G0=D9@v8 0,357`** (**`7/8`**, `p = 0,0234`, Indy `6/6` `p = 0,0312`) → **`G0L=D9L@v8 0,448`** (`R5L 0,438`). Indy `#14`: `A 0,229 → 0,397`.
+- [x] **Hakem Deneyi 1 — Günler Arası Wiener / `G0+Wiener` / 500 ms Gecikmeli `Wiener+RLS` (`experiments/v2_v9_wiener_rls.py`, `results/v9/wiener_rls_table.md`):**
+  - Birebir F6 protokolünde (`AYAR val` seçimli, `min_feat_sd = 1e-4` ölü kanal korumalı):
+    - `F6 TEST`: Etiketsiz `G0_Wiener_M 0,127` vs **SNN `G0@v8 0,299` (`+0,172`, 2,35×)**; 500 ms gecikmeli `G0_Wiener_M_RLS 0,315` vs **SNN `G0L@v8 0,395` (`+0,080`: Indy `+0,062`, Loco `+0,098`)**.
+    - `F6 EK`: Etiketsiz `G0_Wiener_M 0,212` vs **SNN `G0@v8 0,357` (`+0,145`)**; 500 ms gecikmeli `G0_Wiener_M_RLS 0,398` vs **SNN `G0L@v8 0,448` (`+0,050`: Indy `+0,085` 6/6, Loco EK'de doğrusal `0,245 > SNN 0,191`)**.
+- [x] **Hakem Deneyi 2 — Alt-Uzay Ablasyonu `n_drift = 8` vs `n_drift = 0` (Yalnız Day-0 PCA) (`results/v9/pca_ablation_table.md`):**
+  - `experiments/v9_common.py::get_refs` önbellek tuzağı (`ro_sig`) düzeltildi; `src/v2/refs_v9.py` `n_drift == 0` hızlandırması eklendi; 2 yeni birim testi (`tests/v2/test_v9.py`).
+  - 10/10 seed'de **`‖U_8 − U_0‖_F ≈ 35,78`** (örtüşme Indy `0,936`, Loco `0,968`) ve `A` özdeş (`+0,0000`) doğrulandı.
+  - Sonuç: `F6 TEST` `G0L` `0,3953 (nd8)` vs **`0,3966 (nd0)`** (`−0,0013`, `4/4` oturumda `nd0` önde); `F6 EK` `G0L` `0,4480 (nd8)` vs **`0,4482 (nd0)`** (`−0,0002`, `p = 0,6406`) → **yalnız Day-0 PCA (`n_drift = 0`) yeterli, mimari sadeleşti.**
+- [x] **Dokümantasyon & README temizliği:** `docs/Decision.md` (`KR-060`), `docs/PhasesV2.md`, `CLAUDE.md` ve `README.md` (eski V6/V7 kalıntıları kaldırılarak nihai onaylı V9 mimarisiyle) güncellendi; `results/v9/` oluşturuldu.
 
 ---
 

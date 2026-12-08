@@ -959,6 +959,33 @@ Her kayıt:
 - **Kod ve çıktılar:** `src/v2/sim.py`, `configs/v2_v9.yaml`, `experiments/v2_v9_sim_calibrate.py`, `tests/v2/test_v9.py`, `docs/V9_Bolum2_Teshis_ve_Kalibrasyon.md`; çıktılar `runs/colab_v9/v9_tablolar/teshis_bolum2/v8/` (`kf_diag_*.md`, `sim_calib_*.md`, `sim_table_*.md`) ve `runs/colab_v9/gates/K6_{indy,loco}.{json,md}`.
 - **Açık:** Google Drive (`Spike_colab`) taramasında Bölüm 1 final hattının (`f5r`, `seed 0–4` rapor eğitimi, `F6 TEST + EK`, kesin ön kayıt `ea207bd6…`) Colab'da önceden tamamlandığı tespit edildi; kullanıcı incelemesiyle `KR-060` + `results/v9/` resmi aktarımı (veya yerel yeniden koşu `scripts/run_v9_final.ps1`) yapılacak.
 
+### KR-060 — Faz V9 final kapanışı: F6 TEST & EK (5 seed), günler arası Wiener/RLS kıyaslaması ve `n_drift = 8 vs 0` PCA ablasyonu
+- **Bağlam (2026-12-08/09):** Faz V9'un kesin ön kayıtlı (`configs/v2_v9_prereg.yaml`, `sha256: ea207bd60431e3c94f98b28029f8c34106bd8c0780e6f80e0e6ec55970fd76d2`) F5r + 5-seed rapor eğitimi (`seed 0–4`, Indy `v8 + v9aug`, Loco `v8`) + **F6 TEST** (`n = 4` Day-k oturumu) + **F6 EK** (`n = 8` Day-k oturumu) sonuçları `results/v9/` altına aktarıldı. Ek olarak bağımsız hakemin önerdiği iki kritik kontrol deneyi (`experiments/v2_v9_wiener_rls.py` ve `n_drift = 8 vs 0` alt-uzay ablasyonu) F6 ile birebir aynı 4 ms protokolünde tamamlandı.
+- **1. F6 TEST & F6 EK Ana Sonuçları (`seed 0–4`, oturum birimli, `results/v9/f6_{test,ext}_table.md`):**
+  - **F6 TEST (`n = 4`: Indy 2 + Loco 2, Day-k R²):**
+    - `A@v8` (donuk) `0,083` (`Indy 0,061`, `Loco 0,105`) · `NLMSdc@v8` `0,099` · `SB@v8` `0,087` · `KF@v8` `0,245`
+    - `R5@v8` `0,293` (Day-0 bedeli `+0,018`) vs **`G0 = D9@v8` `0,299`** (Day-0 bedeli **`+0,008`**, `Indy 0,236`, `Loco 0,362`; `D9 − R5 = +0,0060`, `%95 GA [+0,0004, +0,0115]`, `3/4` oturum, `p = 0,2500`)
+    - `R5L@v8` `0,391` vs **`G0L = D9L@v8` `0,395`** (`Indy 0,367`, `Loco 0,423`, Day-0 bedeli `−0,002`, elektrot sonrası `0,376`, toparlanma `5,4 s`)
+    - Indy `#14` (`v9aug`): `A 0,061 → 0,208` (`+0,146`, `2/2`), `D9 0,236 → 0,260`, `G0L 0,368`.
+  - **F6 EK (`n = 8`: Indy 6 + Loco 2, Day-k R²):**
+    - `A@v8` `0,031` (`Indy 0,229`, `Loco −0,566`) · `NLMSdc@v8` `0,112` · `SB@v8` `0,117` · `KF@v8` `0,226`
+    - `R5@v8` `0,348` vs **`G0 = D9@v8` `0,357`** (`Indy 0,443`, `Loco 0,101`; `D9 − R5 = +0,0089`, `%95 GA [+0,0038, +0,0142]`, **`7/8`** oturum, `p = 0,0234`, Holm `p = 0,0938`; Indy tek başına **`6/6`**, `+0,0085`, `p = 0,0312`)
+    - `R5L@v8` `0,438` vs **`G0L = D9L@v8` `0,448`** (`Indy 0,534`, `Loco 0,191`, Day-0 bedeli `−0,001`, elektrot sonrası `0,390`)
+    - Indy `#14` (`v9aug`): `A 0,229 → 0,397` (`+0,167`), `D9 0,443 → 0,462`, `G0L 0,518` (`v8` `0,534`'ün hafifçe altında).
+  - *Açık döngü kapı özeti:* K2/K3 geri dönüşleri nedeniyle açık döngüde `D9 = G0 = P9 = C9` (sensör kapısı açık döngüde ayrışmadı); kazanç çekirdeği **etiketsiz `G0`** + **500 ms gecikme telafili alt-uzay `KF`** + (Indy'de) **`#14`**. KV7 bant dışılığı yüksek (`0,68–1,00`) ve raporlanıyor.
+- **2. Günler Arası Doğrusal Tabanlar: Wiener / `G0+Wiener` / 500 ms Gecikmeli `Wiener+RLS` (`experiments/v2_v9_wiener_rls.py`, `results/v9/wiener_rls_table.md`):**
+  - Birebir F6 protokolü (`4 ms`, `ÖN + Day-0`, `loco_20170214_02` Day-0, aynı `G0`, 500 ms gecikmeli prequential RLS; tüm ayarlar yalnız `AYAR val`'de seçildi: Indy `K=20, ridge_M=100, lam=1,0, p0=1e-4`; Loco `K=20, ridge_M=1e6, lam=1,0, p0=1e-5`; eğitimde ölü kanallar için `min_feat_sd = 1e-4` koruması eklendi):
+    - **F6 TEST (`n = 4`):** Donuk `Wiener_M −0,106` vs SNN `A@v8 +0,083` (`+0,189`) · Etiketsiz `G0_Wiener_M +0,127` vs **SNN `G0@v8 +0,299` (`+0,172`, 2,35×)** · 500 ms gecikmeli `G0_Wiener_M_RLS +0,315` (`Indy 0,305`, `Loco 0,325`) vs **SNN `G0L@v8 +0,395` (`+0,080`: Indy `+0,062`, Loco `+0,098`)**.
+    - **F6 EK (`n = 8`):** Donuk `Wiener_M +0,110` vs SNN `A@v8 +0,031` · Etiketsiz `G0_Wiener_M +0,212` vs **SNN `G0@v8 +0,357` (`+0,145`, +%68)** · 500 ms gecikmeli `G0_Wiener_M_RLS +0,398` (`Indy 0,449`, `Loco 0,245`) vs **SNN `G0L@v8 +0,448` (`+0,050`: Indy `+0,085` 6/6, ama Loco EK'de tam-rank `Wiener+RLS` `0,245 > SNN 0,191`)**.
+  - **Çıkarım:** Donuk çoklu-gün SNN omurgası, aynı `G0` ve 500 ms gecikmeli etiket protokolünde düz doğrusal Wiener / `Wiener+RLS` karşısında hem etiketsizde (`+0,145..+0,172`) hem etiketlide (`+0,050..+0,080`) belirgin üstünlük sağlıyor; yalnız aşırı kaymalı Loco EK'de (`A = −0,566`) 3841 parametreli tam doğrusal RLS 64 boyutlu donuk SNN alt-uzayını geçebiliyor.
+- **3. Alt-Uzay Ablasyonu: Geçmiş Gün (`n_drift = 8`) vs Yalnız Day-0 PCA (`n_drift = 0`) (`results/v9/pca_ablation_table.md`):**
+  - Önbellek tuzağı giderildi (`experiments/v9_common.py::get_refs` `ro_sig` imzası; `src/v2/refs_v9.py` `n_drift == 0` hızlandırması). İki ayrı `refs` klasöründe (`v9_refs_nd8`, `v9_refs_pca0`) 10/10 seed'de **`‖U_8 − U_0‖_F ≈ 35,78`** (alt-uzay örtüşmesi Indy `0,936`, Loco `0,968`) ve `A` bit düzeyinde eşit (`+0,0000`) doğrulandı.
+  - **F6 TEST (`n = 4`):** `KF`: `n_drift = 8` `0,2449` vs `n_drift = 0` **`0,2459`** (`−0,0010`, `p = 0,6250`) · `G0L`: `n_drift = 8` `0,3953` vs `n_drift = 0` **`0,3966`** (`−0,0013`, `%95 GA [−0,0031, −0,0001]`, `4/4` oturumda `0` hafif önde).
+  - **F6 EK (`n = 8`):** `KF`: `0,2259` vs `0,2263` (`−0,0004`, `p = 0,9453`) · `G0L`: `0,4480` vs **`0,4482`** (`−0,0002`, `%95 GA [−0,0016, +0,0012]`, `p = 0,6406`).
+  - **Karar (onaylı nihai mimari sadeleştirmesi):** Çoklu-gün (`multiday`) SNN omurgası + `G0` üzerinde geçmiş günlerden `n_drift = 8` SVD kayma yönü eklemek sıfır kazanç veriyor; okuma alt-uzayı için **yalnız Day-0 PCA (`n_drift = 0`, `k = 64`) yeterlidir** (okuma tarafı geçmiş gün etiketinden tamamen bağımsızlaşır).
+- **Nihai onaylı Spike v2 (Faz V9) mimarisi:** Çoklu-gün (`ÖN + Day-0`, Indy'de ek `#14`) çevrimdışı eğitilmiş donuk `PLIF` SNN omurgası (`500` hızlı + `500` yavaş) + etiketsiz kanal-yerel önselli Kalman giriş uyumu (`G0`) + 500 ms gecikme telafili Day-0 PCA (`k = 64`, `n_drift = 0`) alt-uzay Kalman okuması (`KF`); uzun ufuklu / kapalı döngü rejimlerde ek olarak `q1e-6_damp_pcap` kovaryans stabilizasyonu ve `BF` hızlı–yavaş konsolidasyon (`KR-059`).
+- **Kod ve çıktılar:** `configs/v2_v9_prereg.yaml`, `experiments/v2_v9_wiener_rls.py`, `experiments/v9_common.py`, `src/v2/refs_v9.py`, `configs/v2_v9.yaml`, `tests/v2/test_v9.py`, `results/v9/*`, `README.md`.
+
 ---
 
 ## Altyapı

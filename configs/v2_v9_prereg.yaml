@@ -1,0 +1,1116 @@
+# Faz V9 ön kaydı (F5 sonu). sha256 ea207bd60431e3c94f98b28029f8c34106bd8c0780e6f80e0e6ec55970fd76d2
+experiment:
+  name: v2_v9_prereg
+  seed: 0
+  seeds:
+  - 0
+  - 1
+  - 2
+  - 3
+  - 4
+  tune_seeds:
+  - 100
+  - 101
+  - 102
+  device: auto
+  log_dir: /content/drive/MyDrive/Spike_colab/runs_v9_online
+time:
+  dt_ms: 4.0
+data:
+  dir: data/primate
+  cache_dir: data/primate/cache
+  files:
+  - indy_20170131_02
+  - indy_20160630_01
+  - indy_20160622_01
+  - loco_20170301_05
+  - loco_20170215_02
+  - loco_20170214_02
+  tune_files:
+  - indy_20160624_03
+  - indy_20160927_04
+  - indy_20161011_03
+  - indy_20161014_04
+  - indy_20161206_02
+  - indy_20170127_03
+  - loco_20170216_02
+  - loco_20170217_02
+  - loco_20170227_04
+  md5:
+    indy_20160624_03: 9aa921f0788f6ccd32a1b8808c18eabd
+    indy_20161014_04: d8cf4a2866f56b4c46513ff9fe5ddaf4
+    indy_20170127_03: 3d77802c59e3e4ebe6778326cfc68c0a
+    loco_20170213_02: e051a2ddfeb67f31395a8f934b6a04bf
+    loco_20170217_02: bba2889a6ea20e74c8a9054e97a80dd4
+    loco_20170227_04: 47dc8d717ac4e46af31a696422d83ed7
+    indy_20160407_02: 63ab3e2e55652fb5709eb024642111cf
+    indy_20160411_01: cee905e1021535626a442748e5612643
+    indy_20160411_02: 1f7b4d964f931411789d1aa2ff10f018
+    indy_20160418_01: ae16e46a6f1614103b451c17674ff3eb
+    indy_20160419_01: e5155b431035f32ee37c81915db755fc
+    indy_20160420_01: 02546235653357a08430b5dd8d5d1265
+    indy_20160426_01: cfbeaffc1717e2dd11ee8c5ac6f7a297
+    indy_20160627_01: de58797d649bdf2bec589c074ee991d2
+    indy_20160916_01: 5587d27f46efa3c09a7f589f2addf3a9
+    indy_20161006_02: 8e19ada5feee4cdef47a0ec66503076f
+    indy_20161027_03: bae4f5b76c50e2e2aed775e6d2482fc3
+    indy_20161207_02: b984a86fd30417fa8301136102caf2ad
+    indy_20170124_01: ea1721fefe443420a356b4f93f5bb731
+    loco_20170214_02: 3f410a56706563b4ce5584c5b5c83cf2
+    loco_20170216_02: ec480664e7da8c6be0ba8ee709eecf8b
+    loco_20170228_02: 79d99cd6b8db25ba0420a906350a44ff
+    loco_20170302_02: ccbba097e02fa300ab5a87b27702f337
+    indy_20160927_04: c7f84c83f10494b34ec836ed2b3c9d58
+    indy_20161011_03: 90dc409a749b3c0da72b901d2b5d106e
+    indy_20161206_02: ce33b61b7870e635bea5cab7601d27c3
+  bin_width: 0.004
+  stride: 0.004
+  train_ratio: 0.8
+  biological_delay: 0
+  align_channels: true
+  pre_files:
+  - indy_20160407_02
+  - indy_20160411_01
+  - indy_20160411_02
+  - indy_20160418_01
+  - indy_20160419_01
+  - indy_20160420_01
+  - indy_20160426_01
+  - loco_20170210_03
+  - loco_20170213_02
+  ext_files:
+  - indy_20160627_01
+  - indy_20160916_01
+  - indy_20161006_02
+  - indy_20161027_03
+  - indy_20161207_02
+  - indy_20170124_01
+  - loco_20170228_02
+  - loco_20170302_02
+primates:
+  indy:
+  - indy_20160622_01
+  - indy_20160630_01
+  - indy_20170131_02
+  loco:
+  - loco_20170214_02
+  - loco_20170215_02
+  - loco_20170301_05
+tune_primates:
+  indy:
+  - indy_20160624_03
+  - indy_20160927_04
+  - indy_20161011_03
+  - indy_20161014_04
+  - indy_20161206_02
+  - indy_20170127_03
+  loco:
+  - loco_20170216_02
+  - loco_20170217_02
+  - loco_20170227_04
+windows:
+  length_ms: 2000.0
+  stride_ms: 1000.0
+encoder:
+  anscombe_c: 0.375
+  clip: 3.0
+  smooth_tau_ms: 48.0
+  eps: 1.0e-05
+  std_min: 0.0001
+backbone:
+  mode: plif
+  N: 1000
+  tau_mem_fast_ms:
+  - 4.0
+  - 40.0
+  tau_mem_slow_ms:
+  - 40.0
+  - 400.0
+  tau_syn_ms:
+  - 4.0
+  - 100.0
+  tau_init_u:
+  - 0.05
+  - 0.95
+  dropout: 0.3
+  surrogate_scale: 10.0
+  theta_init: 1.0
+  theta_init_spiking_gru: 0.5
+  w_rec_gain: 0.9
+  chrono_min: 0.1
+  homeostasis:
+    target_rate: 0.05
+    f_min: 0.02
+    f_max: 0.08
+    loss_weight: 10.0
+    lr: 0.001
+    rate_decay: 0.995
+    theta_min: 0.3
+    theta_max: 2.5
+readout:
+  taus_ms:
+  - 16.0
+  - 32.0
+  - 64.0
+  - 100.0
+  - 160.0
+train:
+  batch: 32
+  lr: 0.001
+  weight_decay: 0.0001
+  epochs: 150
+  patience: 20
+  eval_every: 5
+  grad_clip: 1.0
+  target_norm: true
+  cuda_graph: true
+  graph_warmup: 3
+  eval_streams: 16
+  eval_burnin_ms: 10000.0
+  eval_graph_chunk: 500
+bench:
+  modes:
+  - plif
+  - spiking_gru
+  - tau_gru
+  dt_ms:
+  - 4.0
+  - 8.0
+  warmup: 2
+  iters: 5
+  epochs_pretrain: 100
+  epochs_finetune: 150
+pretrain:
+  epochs: 100
+finetune:
+  epochs: 150
+  lr: 0.001
+stages:
+- pretrain
+- finetune
+- day0
+- scratch
+tune_files:
+- indy_20170131_02
+- loco_20170215_02
+online:
+  anchor_decay: 0.0001
+  nlms_eps: 0.0001
+  burnin_ms: 10000.0
+  graph_chunk: 500
+  label_delay_ms: 0.0
+  eta_grid:
+  - 0.0
+  - 0.0001
+  - 0.0003
+  - 0.001
+  - 0.003
+  - 0.01
+  - 0.03
+  homeostasis:
+  - false
+  - true
+cerebellum:
+  eta: 0.001
+  nlms_eps: 0.0001
+  ridge: 0.001
+  fit_steps: 25000
+  holdout_steps: 5000
+affect:
+  a_fast: 0.05
+  a_slow: 0.001
+  tau_fast_ms: 1000.0
+  tau_slow_ms: 300000.0
+  alpha_gate: 0.25
+  alpha_eta: 2.0
+  eta_0: 0.0015
+  eps: 1.0e-06
+plasticity:
+  eta_in_grid: []
+  alpha_in: 0.0001
+  delta_max: 0.2
+  psi_tau_ms: 64.0
+  x_tau_ms: 20.0
+  eps: 0.0001
+renorm:
+  gated:
+  - - 600.0
+    - 3.0
+  - - 600.0
+    - 10.0
+  - - 60.0
+    - 3.0
+  - - 60.0
+    - 10.0
+  tau_fixed_s:
+  - 5.0
+  - 30.0
+  eps: 1.0e-06
+persist:
+  tau_calm_s: .inf
+  tau_surp_s: 5.0
+  gate_lo: 0.3
+  gate_hi: 0.6
+  tau_fast_s: 5.0
+  tau_return_s: 30.0
+  drift:
+    tau_s: 10.0
+    var_floor: 0.01
+    baseline: max
+  variants:
+    Pc:
+      src: monitor
+      w: 0.0
+    Pd:
+      src: monitor
+      w: 1.0
+    Pm:
+      src: monitor
+      combine: max
+    P:
+      src: own
+      combine: max
+    Pf:
+      src: monitor
+      combine: max
+      full: true
+    Pm_nr:
+      src: monitor
+      combine: max
+      ret: false
+    Pm_lo:
+      src: monitor
+      combine: max
+      gate:
+      - 0.15
+      - 0.45
+  oracle: true
+v5:
+  homeostasis: false
+  matched: true
+v6:
+  fixed:
+  - A
+  - B
+  - R5
+  - Pm
+  - Pm3
+  - O
+  - Bg
+  - Pg
+  pm_eta_scale: 3.0
+  global_matched:
+    eta: 0.00288
+    alpha: 6.8e-05
+  baseline_split: val
+  dyn:
+    arousal: sensor
+    gas_dom: false
+    brake: false
+    consolidate: false
+    w_u: 0.5
+    tau_arousal_s: 5.0
+    tau_vfast_s: 2.0
+    tau_vmid_s: 20.0
+    tau_dom_s: 20.0
+    rho_v: 0.0
+    tau_brake_s: 2.0
+    tau_cons_s: 5.0
+    delta_m: 0.2
+    cer_eta: 0.0
+    eta_scale: 1.0
+  variants:
+    D: {}
+    D_ng:
+      gate: false
+    D_user:
+      arousal: internal
+      brake: true
+      consolidate: true
+      rho_v: 0.5
+    D_val:
+      brake: true
+      consolidate: true
+      rho_v: 0.5
+    D_g9:
+      alpha_eta: 9.0
+    D_g9v:
+      alpha_eta: 9.0
+      brake: true
+      consolidate: true
+      rho_v: 0.5
+  matched:
+  - D
+  electrode:
+    n_channels: 20
+    at_frac: 0.5
+  recovery:
+    window_s: 5.0
+    step_s: 0.5
+    tol: 0.05
+  trace_every: 250
+refit:
+  damp_radius_mm: 20.0
+  on_target_mm: 5.0
+  reaction_ms: 200.0
+  eps: 1.0e-06
+bocpd:
+  source: ar1
+  reentry_p0: 0.5
+  score_eps: 0.001
+  mon_fit_streams: 4
+  mon_streams: 16
+  mon_piece_steps: 120000
+  block_ms: 200.0
+  hazard_s: 600.0
+  r_max: 512
+  temper: 0.1
+  temper_grid:
+  - 0.002
+  - 0.005
+  - 0.01
+  - 0.02
+  - 0.05
+  - 0.1
+  - 0.2
+  - 0.5
+  - 1.0
+  calib_false_alarm: 0.01
+  calib_frac: 0.2
+  kappa_new: 1.0
+  alpha_new: 1.0
+  recent_s: 10.0
+  var_floor: 0.0001
+  gate_lo: 0.5
+  gate_hi: 0.9
+dead:
+  alpha: 1.0e-06
+  tol: 1.0e-05
+align:
+  q: 10
+  fa_bin_ms: 20.0
+  t_cal_s: 30.0
+  t_refit_s: 30.0
+  t_win_s: 300.0
+  stable_frac: 0.6
+  n_iter: 5
+  em_iters: 100
+  psi_floor: 0.001
+  a_on: 0.5
+v7:
+  base_variant: D
+  ablations:
+  - D7_nodead
+  - D7_noalign
+  alt_sources:
+  - cer_mon
+  phasic:
+    cer_eta: 0.0003
+    w_u: 0.0
+  cer_family:
+    D7_split:
+      arousal: split
+      ph_norm: copy
+    D7_ph0:
+      arousal: split
+      ph_norm: copy
+      ph_on: false
+    D7_N0:
+      arousal: split
+      ph_norm: abs
+  delay_ms: 500.0
+  claims:
+  - B7
+  - P7
+  - C7
+  - R5
+pre_primates:
+  indy:
+  - indy_20160407_02
+  - indy_20160411_01
+  - indy_20160411_02
+  - indy_20160418_01
+  - indy_20160419_01
+  - indy_20160420_01
+  - indy_20160426_01
+  loco:
+  - loco_20170210_03
+  - loco_20170213_02
+ext_primates:
+  indy:
+  - indy_20160627_01
+  - indy_20160916_01
+  - indy_20161006_02
+  - indy_20161027_03
+  - indy_20161207_02
+  - indy_20170124_01
+  loco:
+  - loco_20170228_02
+  - loco_20170302_02
+multiday:
+  epochs: 100
+  finetune: full
+  finetune_epochs: 150
+  finetune_lr: 0.001
+v9:
+  ckpt_stage: multiday
+  chunk_steps: 250
+  burnin_ms: 10000.0
+  graph: true
+  fallback: auto
+  gates_dir: /content/drive/MyDrive/Spike_colab/gates
+  refs_dir: /content/drive/MyDrive/Spike_colab/v9_refs
+  wm:
+    step_ms: 20.0
+    q: 12
+    q_grid:
+    - 8
+    - 12
+    - 16
+    - 20
+    step_grid_ms:
+    - 16.0
+    - 20.0
+    method: em
+    em_iters: 20
+    max_fit_blocks: 60000
+    ridge: 0.001
+    r_floor: 0.001
+    dare_iters: 500
+    dare_tol: 1.0e-09
+    input: none
+    glm_iters: 25
+    glm_l2: 0.01
+    horizons_ms:
+    - 48.0
+    - 100.0
+    - 200.0
+    gate_h_ms: 100.0
+    cosmooth_frac: 0.2
+    cosmooth_seed: 0
+    lam_floor: 0.0001
+  g0:
+    block_ms: 100.0
+    tau_max_s: 25.0
+    p0_floor: 0.05
+    q_window_s: 60.0
+    q_jump: 0.05
+    ls_floor: 0.001
+  g1:
+    eta_a: 0.0005
+    eta_b: 0.0005
+    eta_g: 0.001
+    tau_anc_s: 1200.0
+    lna_max: 1.0986
+    b_max: 1.0
+    beta_kl: 0.05
+    kl_tau_s: 30.0
+    reset_s: 30.0
+    reset_tau_s: 10.0
+    valence_reset: false
+  g2:
+    tau_s: 10.0
+    u_on: 9.0
+    w_fill: 0.2
+    lowrank_k: 2
+    eta_lr: 0.0001
+    tau_lr_anc_s: 600.0
+    lr_max: 0.5
+  h:
+    tau_s: 120.0
+    eta: 0.0001
+  ewma:
+    eps: 0.0001
+  coral:
+    window_s: 120.0
+    block_ms: 100.0
+    refit_s: 30.0
+    eig_floor: 0.05
+  sensor:
+    block_ms: 200.0
+    decision_ms: 1000.0
+    ref_frac: 0.8
+    theta_up: 1.5
+    gamma_up: 2.0
+    d_min: 0.5
+    h_loc: 5.0
+    p0:
+      indy: 0.25
+      loco: 0.2
+    fdr_q: 0.1
+    feat_tau_s: 5.0
+    kappa_q: 0.9
+    intra_window_s: 60.0
+    variants:
+      hmm:
+        stats:
+        - mean
+        - rate
+        - gain
+        - wm
+        - ident
+        features:
+        - dense
+        - sparse
+        - bhat
+        - latent
+        - dead
+      hmm_mean:
+        stats:
+        - mean
+        features:
+        - dense
+        - sparse
+        - dead
+      hmm_rate:
+        stats:
+        - mean
+        - rate
+        features:
+        - dense
+        - sparse
+        - dead
+      hmm_gain:
+        stats:
+        - mean
+        - rate
+        - gain
+        features:
+        - dense
+        - sparse
+        - dead
+      hmm_ident:
+        stats:
+        - mean
+        - rate
+        - gain
+        - wm
+        - ident
+        features:
+        - dense
+        - sparse
+        - dead
+      hmm_dense:
+        stats:
+        - mean
+        - rate
+        - gain
+        - wm
+        - ident
+        features:
+        - dense
+        - dead
+    hmm:
+      stay:
+      - 0.999
+      - 0.999
+      - 0.95
+      - 0.95
+      p_persist: 0.3
+      p_transient: 0.5
+      p_new: 0.5
+      temper: 1.0
+      temper_grid:
+      - 0.1
+      - 0.2
+      - 0.3
+      - 0.5
+      - 0.7
+      - 1.0
+      outlier_eps: 0.01
+      outlier_scale: 10.0
+      omega_k: 5
+      smooth_lag: 5
+      shrink: 0.1
+      default_sep: 3.0
+    fa_target: 0.1
+    fa_window_s: 600.0
+    boot: 200
+    alarm: 0.5
+    latency_median_s: 5.0
+    latency_p90_s: 15.0
+    a_star:
+      anchor: 0.3
+      g1: 0.1
+      g2: 0.3
+      cons: 0.5
+    w_gate: 0.1
+    calib_max_s: 180.0
+    max_pairs: 6
+    inject_pos:
+    - rate_drop
+    - gain_walk
+    - dead
+    auroc_margin: 0.05
+    temper_min: 0.2
+    roll_window_s: 10.0
+    boc_temper: 0.1
+  readout:
+    delay_ms: 500.0
+    k: 64
+    k_grid:
+    - 16
+    - 32
+    - 64
+    - 128
+    n_drift: 8
+    ridge: 1.0
+    pc_fit_s: 300.0
+    pre_fit_s: 300.0
+    q_calm: 1.0e-07
+    q_drift: 1.0e-05
+    q_jump: 0.001
+    c_phi: 1.0e-05
+    q_phi_max: 0.0001
+    p0: 0.0001
+    r_true: 0.5
+    r_refit: 2.0
+    wolf_c: 3.0
+    alpha_calm: 0.0001
+    nis_tau_s: 30.0
+    nis_hi: 3.0
+    adapt_rate: 0.001
+    scale_max: 100.0
+    nlms_eta0: 0.0015
+    eta_mults:
+    - 1
+    - 3
+    - 10
+    - 30
+    - 100
+    nlms_anchor: 0.0001
+    nlms_eps: 0.0001
+    sb_batch_s: 80.0
+    sb_halflife_s: 150.0
+    sb_ridge: 1.0
+  dom:
+    tau_s: 30.0
+    warm_s: 10.0
+  valence:
+    tau_fast_s: 10.0
+    tau_slow_s: 120.0
+  cons:
+    g0: 0.001
+    C: 20.0
+    eps0: 0.0001
+    t_ret_s: 60.0
+    pi0_on: 0.9
+    tag_tau_s: 30.0
+    tag_ref: 0.0001
+    nis_band: 2.0
+    calm_rate: 0.00025
+  inject:
+    conds:
+    - A
+    - R5
+    - G0
+    - G1
+    - G1g
+    - G2
+    pre_days: 0
+    seeds:
+    - 0
+    - 1
+    - 2
+    scenarios:
+    - gain_walk
+    - rate_drop
+    - dead
+    - swap
+    - day_boundary
+    - behavior
+    gain_walk:
+      sigma_per_s: 0.02
+      offset_per_s: 0.01
+      max_log_gain: 1.0
+    rate_drop:
+      factor: 0.44
+    dead:
+      frac: 0.2
+    swap:
+      frac: 0.2
+    behavior:
+      window_s: 2.0
+    onset_frac: 0.25
+    recover_frac: 0.9
+    min_drop: 0.02
+    collapse_var_ratio: 0.5
+    collapse_bound_frac: 0.2
+  gates:
+    eps_eq: 0.005
+    k0_shift_u: 0.5
+    k0_frac: 0.25
+    k0_energy_tol: 0.3
+    k4_eta_mult: 30
+    diverge_r2: -1.0
+  conditions:
+    A: {}
+    R5:
+      input: ewma
+      tau_s: 5.0
+    R60:
+      input: ewma
+      tau_s: 60.0
+    R120:
+      input: ewma
+      tau_s: 120.0
+    R5x:
+      input: ewma
+      tau_s: 5.0
+      placement: post
+    G0:
+      input: g0
+    G0x:
+      input: g0
+      placement: post
+    G0O:
+      input: g0
+      g0_omega: true
+      sensor: hmm
+      regulators: true
+    G0C9:
+      input: g0
+      coral: 0.9
+    G0C7:
+      input: g0
+      coral: 0.7
+    G0C5:
+      input: g0
+      coral: 0.5
+    G1:
+      input: g0
+      g1: gauss
+    G1g:
+      input: g0
+      g1: gauss
+      g1_gated: true
+      sensor: hmm
+      regulators: true
+    G1-logdet:
+      input: g0
+      g1: gauss
+      g1_logdet: false
+    G1-KL:
+      input: g0
+      g1: gauss
+      g1_kl: false
+    G1-reset:
+      input: g0
+      g1: gauss
+      g1_reset: false
+    G1-anc:
+      input: g0
+      g1: gauss
+      g1_anchor: false
+    G1P:
+      input: g0
+      g1: poisson
+    G2:
+      input: g0
+      g1: gauss
+      g2: true
+    G2LR:
+      input: g0
+      g1: gauss
+      g2: true
+      g2_lr: true
+      sensor: hmm
+      regulators: true
+    H:
+      input: g0
+      g1: gauss
+      homeo: true
+    D9:
+      input: g0
+      g0_omega: true
+      g1: gauss
+      g1_gated: true
+      g2: true
+      g2_lr: true
+      sensor: hmm
+      regulators: true
+      readout: kf
+      label: none
+      cons: bf
+      dom: true
+    D9L:
+      input: g0
+      g0_omega: true
+      g1: gauss
+      g1_gated: true
+      g2: true
+      g2_lr: true
+      sensor: hmm
+      regulators: true
+      readout: kf
+      label: delay
+      cons: bf
+      dom: true
+    D9R:
+      input: g0
+      g0_omega: true
+      g1: gauss
+      g1_gated: true
+      g2: true
+      g2_lr: true
+      sensor: hmm
+      regulators: true
+      readout: kf
+      label: refit
+      cons: bf
+      dom: true
+    R5L:
+      input: ewma
+      tau_s: 5.0
+      readout: kf
+      label: delay
+    G0L:
+      input: g0
+      readout: kf
+      label: delay
+    KF:
+      readout: kf
+      label: delay
+    NLMSdc:
+      readout: nlms_dc
+      label: delay
+      eta_mult: 10.0
+    SB:
+      readout: sb
+      label: delay
+    ConsNone:
+      input: g0
+      g1: gauss
+      sensor: hmm
+      regulators: true
+      readout: kf
+      label: delay
+      cons: none
+      false_calm: 0.5
+    ConsCalm:
+      input: g0
+      g1: gauss
+      sensor: hmm
+      regulators: true
+      readout: kf
+      label: delay
+      cons: calm
+      false_calm: 0.5
+    ConsBF:
+      input: g0
+      g1: gauss
+      sensor: hmm
+      regulators: true
+      readout: kf
+      label: delay
+      cons: bf
+      false_calm: 0.5
+    BFNone:
+      input: g0
+      sensor: hmm_mean
+      regulators: true
+      readout: kf
+      label: delay
+      cons: none
+    BFCalm:
+      input: g0
+      sensor: hmm_mean
+      regulators: true
+      readout: kf
+      label: delay
+      cons: calm
+    BF:
+      input: g0
+      sensor: hmm_mean
+      regulators: true
+      readout: kf
+      label: delay
+      cons: bf
+    BFDom:
+      input: g0
+      sensor: hmm_mean
+      regulators: true
+      readout: kf
+      label: delay
+      cons: bf
+      dom: true
+    SimD9:
+      input: g0
+      g0_omega: true
+      sensor: hmm_mean
+      regulators: true
+      readout: kf
+      label: none
+      cons: bf
+      dom: true
+    SimD9L:
+      input: g0
+      g0_omega: true
+      sensor: hmm_mean
+      regulators: true
+      readout: kf
+      label: delay
+      cons: bf
+      dom: true
+    SimD9R:
+      input: g0
+      g0_omega: true
+      sensor: hmm_mean
+      regulators: true
+      readout: kf
+      label: refit
+      cons: bf
+      dom: true
+  passes:
+    input:
+    - A
+    - R5
+    - R60
+    - R120
+    - R5x
+    - G0
+    - G0x
+    - G0O
+    - G0C9
+    - G0C7
+    - G0C5
+    - G1
+    - G1g
+    - G1-logdet
+    - G1-KL
+    - G1-reset
+    - G1-anc
+    - G1P
+    - G2
+    - G2LR
+    - H
+    sensor:
+    - A
+    - D9
+    - D9@boc_ar1
+    - D9@boc_wmz
+    - D9@hmm_mean
+    - D9@hmm_rate
+    - D9@hmm_gain
+    - D9@hmm_ident
+    - D9@hmm_dense
+    main:
+    - A
+    - R5
+    - G0
+    - G1
+    - D9
+    - D9L
+    - R5L
+    - G0L
+    - KF
+    - NLMSdc
+    - SB
+    cons:
+    - A
+    - ConsNone
+    - ConsCalm
+    - ConsBF
+  primary:
+  - - D9
+    - R5
+  - - D9
+    - G0
+  - - D9
+    - P9
+  - - D9
+    - C9
+  secondary:
+  - - G1
+    - G0
+  - - G0
+    - R5
+  - - KF
+    - NLMSdc
+  - - ConsBF
+    - ConsNone
+  - - D9
+    - D9@boc_wmz
+  bf_stress:
+    conds:
+    - A
+    - G0
+    - G0L
+    - BFNone
+    - BFCalm
+    - BF
+    - BFDom
+    max_s: 300.0
+    false_calm_frac: 0.5
+    return_dayk_s: 150.0
+    return_day0_s: 150.0
+    abrupt_drop_frac: 0.25
+    abrupt_calm_frac: 0.65
+  sim:
+    seconds: 120.0
+    curve_seconds: 60.0
+    offline_seconds: 60.0
+    conds:
+    - A
+    - SimD9
+    - SimD9L
+    - SimD9R
+    drives:
+    - A
+    - SimD9L
+    - SimD9R
+    fallback: none
+    curve_user: plm
+    seeds:
+    - 0
+    - 1
+    - 2
+    users:
+    - refit
+    - plm
+    - lqg
+    visual_delay_ms:
+    - 100.0
+    - 133.0
+    target_radius_mm: 80.0
+    hold_ms: 300.0
+    acceptance_mm: 10.0
+    trial_timeout_s: 5.0
+    plm:
+      gain: 1.0
+      speed_mm_s: 150.0
+      mismatch: 0.2
+      near_mm: 20.0
+    lqg:
+      r_effort: 0.001
+      horizon_steps: 50
+      mismatch: 0.2
+    refit:
+      speed_mm_s: 150.0
+    feedback_noise: 0.1
+    null_noise: 0.2
+    drift:
+    - none
+    - gain_walk
+    - rate_drop
+    gain_curve:
+    - 0.5
+    - 0.75
+    - 1.0
+    - 1.5
+    - 2.0
+    - 3.0
+    smooth_curve_ms:
+    - 0.0
+    - 20.0
+    - 50.0
+    - 100.0
+    - 200.0
+    - 400.0
+    vel_scale_mm_s: 100.0
+    tau_v_ms: 120.0
+  prereg:
+    time: 2026-11-30 10:15
+    from_run: /content/drive/MyDrive/Spike_colab/runs_v9_online/20261130-080739_v2_v9_f5_tune_val_v8_seeds100-101-102
+    backbone_tag: v8
+    fallback: auto
