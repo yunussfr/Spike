@@ -38,7 +38,7 @@ REG_KEYS = ("A", "omega", "pi0", "Q", "kick_ro", "kick_g0", "a_ou", "h_g1", "h_g
 class _StreamV9:
     def __init__(self, model: V2Model, conds: list[V9Cond], refs: V9Refs, cfg: dict[str, Any], primate: str,
                  L_steps: int, n_dec: int, device: torch.device, y_mu: torch.Tensor, y_sd: torch.Tensor,
-                 sensors: list[str]) -> None:
+                 sensors: list[str], trace_conditions: tuple[int, ...] = ()) -> None:
         if conds[0].name != "A" or conds[0].input != "none" or conds[0].readout != "frozen":
             raise ValueError("V9 akışında koşul 0 donuk A olmalı (sensörün izleme yolu)")
         v9, dt = cfg["v9"], cfg["time"]["dt_ms"]
@@ -46,6 +46,9 @@ class _StreamV9:
         self.model, self.bb, self.ro = model, model.backbone, model.readout
         self.conds, self.refs = conds, refs
         E = len(conds)
+        if any(not 0 <= k < E for k in trace_conditions):
+            raise ValueError("A trace index is outside the condition list")
+        self.trace_conditions = trace_conditions
         self.E = E
         self.chunk = int(v9["chunk_steps"])
         wm = refs.wm
@@ -234,6 +237,8 @@ class _StreamV9:
                   "act": z(()), "g1abs": z(E), "dom": z(E), "val": z(E), "nis": z(E), "fdr": z(()), "dead": z(()),
                   "delta_norm": z(E), "ds_norm": z(E), "tr_p": z(E), "p_max_diag": z(E),
                   "qs": z(E), "qt_sum": z(E), "bf_g_sum": z(E)}
+        if trace_conditions:
+            self.O["readout_trace"] = z(ch, len(trace_conditions), K, N)
 
     # ------------------------------------------------------------------------------------------------------------------
     def snapshot(self) -> list[torch.Tensor]:
@@ -302,6 +307,8 @@ class _StreamV9:
         tr = self.ro.kappa * T["traces"] + (1.0 - self.ro.kappa) * s.unsqueeze(0)
         T["traces"] = tr
         r = tr.transpose(0, 1)                                               # [E, K, N]
+        for column, condition in enumerate(self.trace_conditions):
+            O["readout_trace"][i, column].copy_(r[condition])
         vk0 = torch.einsum("kdn,ekn->ekd", self.W0, r)                       # [E, K, D]
         v0 = vk0.mean(1) + self.b0
         vW = torch.einsum("ekdn,ekn->ed", T["W"], r) / self.K + self.b0
@@ -564,9 +571,11 @@ def _put(buf: torch.Tensor, j: int, val: torch.Tensor) -> torch.Tensor:
 @torch.no_grad()
 def stream_v9(model: V2Model, pr: Prepared, start: int, stop: int, conds: list[V9Cond], refs: V9Refs,
               cfg: dict[str, Any], primate: str, intent: Intent | None = None, graph: bool | None = None,
-              burnin: int | None = None, sensors: list[str] | None = None) -> V9Result:
+              burnin: int | None = None, sensors: list[str] | None = None,
+              *, trace_condition: int | tuple[int, ...] | None = None) -> V9Result:
     """[start, stop) dilimini V9 sistemiyle akıtır (tek akış, E koşul). pr: `prepare_session(..., keep_raw=True)`.
-    → V9Result (tahminler standart ölçekte, karar başına izler)."""
+    → V9Result (tahminler standart ölçekte, karar başına izler).
+    trace_condition tek bir koşul indeksi veya izleri toplanacak koşulların demeti olabilir."""
     if pr.z is None or pr.counts is None:
         raise ValueError("V9 akışı Prepared.z ve Prepared.counts ister (keep_raw=True)")
     v9, dt = cfg["v9"], cfg["time"]["dt_ms"]
@@ -578,7 +587,10 @@ def stream_v9(model: V2Model, pr: Prepared, start: int, stop: int, conds: list[V
     padded = -(-total // ch) * ch
     n_dec = padded // ch
     sensors = list(dict.fromkeys(["hmm"] + (sensors or []) + [c.sensor for c in conds]))
-    st = _StreamV9(model, conds, refs, cfg, primate, stop - start, n_dec, dev, pr.y_mu, pr.y_sd, sensors)
+    single_trace = isinstance(trace_condition, int)
+    selection = (trace_condition,) if single_trace else trace_condition or ()
+    st = _StreamV9(model, conds, refs, cfg, primate, stop - start, n_dec, dev, pr.y_mu, pr.y_sd, sensors,
+                   selection)
     if st.need_intent and intent is None:
         raise ValueError("refit etiketi için Intent gerekli")
     C, D = st.C, st.D
@@ -597,6 +609,7 @@ def stream_v9(model: V2Model, pr: Prepared, start: int, stop: int, conds: list[V
     model.eval()
     use_graph = (v9.get("graph", True) if graph is None else graph) and dev.type == "cuda"
     preds = torch.zeros(n_dec * ch, st.E, D, device=dev)
+    traces = pr.z.new_empty((stop - start, len(selection), st.K, st.N)) if selection else None
     keys = ("sig", "feat", "featv", "sens", "act", "g1abs", "dom", "val", "nis", "fdr", "dead",
             "delta_norm", "ds_norm", "tr_p", "p_max_diag", "qs", "qt_sum", "bf_g_sum")
     dec = {k: [] for k in keys}
@@ -608,6 +621,14 @@ def stream_v9(model: V2Model, pr: Prepared, start: int, stop: int, conds: list[V
 
     def collect(c: int) -> None:
         preds[c * ch: (c + 1) * ch] = st.O["pred"]
+        if traces is not None:
+            chunk_start = c * ch
+            first = max(chunk_start, start - begin)
+            last = min(chunk_start + ch, total)
+            if first < last:
+                traces[first - (start - begin):last - (start - begin)] = st.O["readout_trace"][
+                    first - chunk_start:last - chunk_start
+                ]
         for k_ in keys:
             dec[k_].append(st.O[k_].clone())
 
@@ -656,4 +677,6 @@ def stream_v9(model: V2Model, pr: Prepared, start: int, stop: int, conds: list[V
         "n_reset": S["n_reset"], "dom": S["dom"], "val": S["val"], "nis": S["nis"], "qs": S["qs"], "rs": S["rs"],
         "n_miss": S["miss"].sum(1), "u_lr": S["U_lr"].flatten(1).norm(dim=1),
     }
-    return V9Result(pred, rate, decs, {k: v_.detach() for k, v_ in extra.items()})
+    if single_trace:
+        traces = traces[:, 0]
+    return V9Result(pred, rate, decs, {k: v_.detach() for k, v_ in extra.items()}, readout_trace=traces)

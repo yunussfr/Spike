@@ -177,3 +177,4 @@ class V9Result:
     rate: torch.Tensor                    # [E, N] nöron başına oran (skorlanan)
     dec: dict[str, torch.Tensor]          # karar başına izler: "sig" [E, n, 4] (kullanılan), "feat" [n, F], …
     extra: dict[str, torch.Tensor]        # koşul başına özetler
+    readout_trace: torch.Tensor | None = None  # [L, K, N] for one index, [L, E_selected, K, N] for a tuple

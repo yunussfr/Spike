@@ -1,0 +1,23 @@
+base: v2_v9.yaml
+
+experiment:
+  name: v2_reinforce_pilot
+
+pilot:
+  tune_sessions: [indy_20160624_03, indy_20160927_04]
+  seed: 100
+  model:
+    hidden: 30
+    tau_ms: 20.0
+    threshold: 1.0
+    dropout: 0.1
+  train:
+    epochs: 10
+    window_steps: 32
+    batch_windows: 64
+    lr: 0.01
+    weight_decay: 0.01
+  reinforce:
+    sigma: 0.1
+    rate: 1.0e-4
+    baseline_rate: 0.01

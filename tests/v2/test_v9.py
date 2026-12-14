@@ -292,23 +292,27 @@ def test_conditions_parse_and_fallbacks() -> None:
 CODES = ["A", "R5", "G0", "G0O", "G0C7", "G1", "G1g", "G1P", "G2LR", "H", "D9", "D9L", "NLMSdc×1", "SB", "ConsBF"]
 
 
-def run(world: dict, prk=None, codes=CODES, graph: bool = False, pr_override=None):
+def run(world: dict, prk=None, codes=CODES, graph: bool = False, pr_override=None, trace_condition=None):
     from src.v2.online_v9 import stream_v9
     cfg = world["cfg"]
     pr = pr_override or prk or world["prk"]
     sl = pr.session.split("val")
     conds = [parse_cond(c, cfg) for c in codes]
-    return stream_v9(world["m"], pr, sl.start, sl.stop, conds, world["refs"], cfg, "indy", graph=graph), sl
+    return stream_v9(world["m"], pr, sl.start, sl.stop, conds, world["refs"], cfg, "indy", graph=graph,
+                     trace_condition=trace_condition), sl
 
 
 def test_stream_end_to_end_invariants(world: dict) -> None:
     m = world["m"]
     before = {k: v.clone() for k, v in m.state_dict().items()}
-    res, sl = run(world)
+    g0 = CODES.index("G0")
+    res, sl = run(world, trace_condition=(0, g0))
     after = m.state_dict()
     assert all(torch.equal(before[k], after[k]) for k in before)             # KV1: model (W_in dahil) değişmez
     assert res.pred.shape == (len(CODES), sl.stop - sl.start, D)
     assert torch.isfinite(res.pred).all()
+    from_trace = torch.einsum("kdn,tekn->etkd", m.readout.w_anchor, res.readout_trace).mean(2)
+    torch.testing.assert_close(from_trace + m.readout.b_anchor.mean(0), res.pred[[0, g0]])
     # A koşulu donuk modelin akış tahminiyle aynı (aynı burn-in)
     pr = world["prk"]
     burn = int(round(world["cfg"]["v9"]["burnin_ms"] / 4.0))
