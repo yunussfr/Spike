@@ -8,6 +8,7 @@ import gc
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import torch
@@ -190,12 +191,54 @@ def pool_z0(ps: list[Prepared]) -> tuple[torch.Tensor, torch.Tensor]:
     return ends, torch.stack([p.z0 for p in ps])
 
 
+def _save_resume(path: Path, payload: dict[str, Any]) -> None:
+    """Epoch sonu devam durumunu atomik olarak yazar (kesinti güvenliği)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    torch.save(payload, tmp)
+    tmp.replace(path)
+
+
+def _cpu_state(sd: dict[str, torch.Tensor]) -> dict[str, torch.Tensor]:
+    return {k: v.detach().cpu() for k, v in sd.items()}
+
+
+def _move_optimizer_state(opt: torch.optim.Optimizer, sched: torch.optim.lr_scheduler.LRScheduler,
+                          device: torch.device, use_graph: bool) -> None:
+    """Yüklenen AdamW ve zamanlayıcı durum tensörlerini (capturable step ve GPU lr dahil) hedef cihaza taşır."""
+    for state in opt.state.values():
+        for k, v in list(state.items()):
+            if torch.is_tensor(v):
+                state[k] = v.to(device)
+    for group in opt.param_groups:
+        lr = group["lr"]
+        if use_graph:
+            group["lr"] = lr.to(device) if torch.is_tensor(lr) else torch.tensor(float(lr), device=device)
+        elif torch.is_tensor(lr):
+            group["lr"] = float(lr.item())
+    if hasattr(sched, "base_lrs"):
+        sched.base_lrs = [
+            (v.to(device) if torch.is_tensor(v) else torch.tensor(float(v), device=device)) if use_graph
+            else (float(v.item()) if torch.is_tensor(v) else float(v))
+            for v in sched.base_lrs
+        ]
+    if hasattr(sched, "_last_lr"):
+        sched._last_lr = [
+            (v.to(device) if torch.is_tensor(v) else torch.tensor(float(v), device=device)) if use_graph
+            else (float(v.item()) if torch.is_tensor(v) else float(v))
+            for v in sched._last_lr
+        ]
+
+
 def train_model(model: V2Model, ps: Prepared | list[Prepared], cfg: dict[str, Any], seed: int, metric: Metric,
-                epochs: int | None = None, log: Callable[[dict[str, float]], None] | None = None) -> TrainResult:
+                epochs: int | None = None, log: Callable[[dict[str, float]], None] | None = None,
+                resume_path: Path | None = None) -> TrainResult:
     """Bir ya da birden çok oturumun (aynı kanal sayısı) train pencereleriyle eğitir.
 
     Val R² her `eval_every` epoch'ta ve son epoch'ta ölçülür (çok oturumda oturumların ortalaması); en iyi
     değerlendirme durumu geri yüklenir. `patience`: en iyi değerlendirmeden bu yana geçen epoch sayısı.
+    `resume_path` verilirse her epoch sonunda model, optimizer, zamanlayıcı ve rastgelelik durumu kaydedilir;
+    dosya zaten varsa kaldığı epoch'tan devam edilir.
     """
     ps = [ps] if isinstance(ps, Prepared) else ps
     t = cfg["train"]
@@ -209,8 +252,30 @@ def train_model(model: V2Model, ps: Prepared | list[Prepared], cfg: dict[str, An
     trainer = TrainStep(model, cfg, epochs, B, L, x.shape[1], y.shape[1], x.device)
     gen = torch.Generator().manual_seed(seed)
 
+    start_ep = 0
     best, best_ep, best_state, hist, sec = -float("inf"), -1, None, [], []
-    for ep in range(epochs):
+    stopped = False
+    if resume_path is not None and resume_path.is_file():
+        ckpt = torch.load(resume_path, map_location="cpu", weights_only=False)
+        model.load_state_dict(ckpt["model"])
+        trainer.opt.load_state_dict(ckpt["optimizer"])
+        trainer.sched.load_state_dict(ckpt["scheduler"])
+        _move_optimizer_state(trainer.opt, trainer.sched, x.device, trainer.graph)
+        gen.set_state(ckpt["gen_state"])
+        torch.set_rng_state(ckpt["torch_rng_state"])
+        if x.device.type == "cuda" and ckpt.get("cuda_rng_state") is not None:
+            torch.cuda.set_rng_state(ckpt["cuda_rng_state"], x.device)
+        start_ep = int(ckpt["epoch"])
+        best = float(ckpt["best"])
+        best_ep = int(ckpt["best_ep"])
+        best_state = ckpt["best_state"]
+        hist = list(ckpt["hist"])
+        sec = list(ckpt["sec"])
+        stopped = bool(ckpt.get("stopped", False))
+
+    for ep in range(start_ep, epochs):
+        if stopped:
+            break
         t0 = time.time()
         model.train()
         order = starts[torch.randperm(len(starts), generator=gen)]
@@ -237,12 +302,29 @@ def train_model(model: V2Model, ps: Prepared | list[Prepared], cfg: dict[str, An
                 row.update({f"val_r2_{p.session.name}": e["r2"] for p, e in zip(ps, evs)})
             if r2 > best:
                 best, best_ep = r2, ep
-                best_state = copy.deepcopy(model.state_dict())
+                best_state = _cpu_state(model.state_dict())
         hist.append(row)
         if log:
             log(row)
-        if ep - best_ep >= t["patience"] and "val_r2" in row:
+        stopped = ep - best_ep >= t["patience"] and "val_r2" in row
+        if resume_path is not None:
+            _save_resume(resume_path, {
+                "epoch": ep + 1,
+                "model": _cpu_state(model.state_dict()),
+                "optimizer": trainer.opt.state_dict(),
+                "scheduler": trainer.sched.state_dict(),
+                "gen_state": gen.get_state(),
+                "torch_rng_state": torch.get_rng_state(),
+                "cuda_rng_state": torch.cuda.get_rng_state(x.device) if x.device.type == "cuda" else None,
+                "best": best,
+                "best_ep": best_ep,
+                "best_state": best_state,
+                "hist": hist,
+                "sec": sec,
+                "stopped": stopped,
+            })
+        if stopped:
             break
     trainer.release()
     model.load_state_dict(best_state)
-    return TrainResult(best, best_ep, len(hist), sum(sec) / len(sec), best_state, hist)
+    return TrainResult(best, best_ep, len(hist), sum(sec) / max(1, len(sec)), best_state, hist)

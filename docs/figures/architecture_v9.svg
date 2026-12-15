@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640"
+     role="img" aria-labelledby="title description" font-family="Segoe UI, Arial, sans-serif">
+  <title id="title">Spike V9 mimarisi</title>
+  <desc id="description">Spike verisi Day-0 istatistikleriyle ölçeklenir. Etiketsiz G0 kanal uyumundan ve yumuşak kırpmadan sonra donuk PLIF ağına girer. Çok ölçekli okuma, iki boyutlu el hızını tahmin eder. Hareket etiketi 500 ms sonra geçmiş aktiviteyle eşleştirilir. Day-0 PCA alt-uzayındaki Kalman düzeltmesi sonraki okuma tahminlerinde kullanılır.</desc>
+
+  <defs>
+    <linearGradient id="paper" x2="0%" y2="100%">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#faf7ff"/>
+    </linearGradient>
+    <linearGradient id="backbone" x2="100%" y2="100%">
+      <stop stop-color="#6a40bb"/>
+      <stop offset="1" stop-color="#462581"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#6c42ad"/>
+    </marker>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="638" rx="26" fill="url(#paper)" stroke="#ddd0ef" stroke-width="2"/>
+  <rect x="48" y="39" width="44" height="5" rx="2.5" fill="#8052ca"/>
+  <text x="48" y="92" fill="#24163b" font-size="43" font-weight="700">Spike V9 mimarisi</text>
+  <text x="49" y="126" fill="#57496b" font-size="19">Etiketsiz giriş uyumu ve gecikmeli okuma düzeltmesi</text>
+  <text x="49" y="172" fill="#5b388e" font-size="15" font-weight="700" letter-spacing="1.5">ANLIK TAHMİN</text>
+
+  <!-- Main signal path -->
+  <g stroke-width="1.5">
+    <rect x="48" y="192" width="192" height="150" rx="18" fill="#fff" stroke="#d7c8ec"/>
+    <rect x="276" y="192" width="192" height="150" rx="18" fill="#f4edff" stroke="#c9b3e8"/>
+    <rect x="504" y="192" width="192" height="150" rx="18" fill="url(#backbone)" stroke="#553098"/>
+    <rect x="732" y="192" width="192" height="150" rx="18" fill="#f4edff" stroke="#c9b3e8"/>
+    <rect x="960" y="192" width="192" height="150" rx="18" fill="#fff" stroke="#d7c8ec"/>
+  </g>
+
+  <g fill="none" stroke="#6c42ad" stroke-width="2.3" marker-end="url(#arrow)">
+    <path d="M245 266H270"/>
+    <path d="M473 266H498"/>
+    <path d="M701 266H726"/>
+    <path d="M929 266H954"/>
+  </g>
+
+  <g fill="#eee5fb">
+    <rect x="65" y="208" width="39" height="39" rx="11"/>
+    <rect x="293" y="208" width="39" height="39" rx="11"/>
+    <rect x="749" y="208" width="39" height="39" rx="11"/>
+    <rect x="977" y="208" width="39" height="39" rx="11"/>
+  </g>
+  <rect x="521" y="208" width="39" height="39" rx="11" fill="#fff" opacity=".17"/>
+  <g fill="none" stroke="#624099" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M73 229h6l3-10 5 17 3-7h6"/>
+    <path d="M301 221h23m-23 7h23m-23 7h23m-17-16v4m11 3v4m-10 3v4"/>
+    <path d="M756 222h5l4-4 4 4h12m-25 6h9l4-4 4 4h8m-25 6h13l4-4 4 4h4"/>
+    <path d="M985 219v17h20m-16-4 11-11m-6 0h6v6"/>
+  </g>
+  <g fill="none" stroke="#fff" stroke-width="1.7">
+    <path d="m533 226 12-5m-12 7 12 6m2-11v8"/>
+    <circle cx="531" cy="227" r="2.5"/>
+    <circle cx="547" cy="220" r="2.5"/>
+    <circle cx="547" cy="234" r="2.5"/>
+  </g>
+
+  <g fill="#2d1b48" font-size="19" font-weight="700">
+    <text x="65" y="274">Spike girişi</text>
+    <text x="293" y="274">G0 kanal uyumu</text>
+    <text x="521" y="274" fill="#fff">Donuk PLIF SNN</text>
+    <text x="749" y="274">Çok ölçekli okuma</text>
+    <text x="977" y="274">2B el hızı</text>
+  </g>
+  <g fill="#564568" font-size="15">
+    <text x="65" y="301">Anscombe dönüşümü</text>
+    <text x="65" y="322">Day-0 normalizasyonu</text>
+    <text x="293" y="301">Etiketsiz ölçekleme</text>
+    <text x="293" y="322">Sonra yumuşak kırpma</text>
+    <text x="521" y="301" fill="#f7efff">Çoklu-gün eğitimi</text>
+    <text x="521" y="322" fill="#f7efff">Hızlı ve yavaş nöronlar</text>
+    <text x="749" y="301">Spike aktivite izleri</text>
+    <text x="749" y="322">Day-0 okuma çapası</text>
+    <text x="977" y="301">Anlık tahmin</text>
+  </g>
+
+  <!-- Delayed supervision updates only the readout -->
+  <rect x="48" y="384" width="1104" height="212" rx="21" fill="#f1e9fd" stroke="#e0d3f1" stroke-width="1.5"/>
+  <text x="73" y="425" fill="#5b388e" font-size="15" font-weight="700" letter-spacing="1.5">GECİKMELİ GERİ BİLDİRİM</text>
+
+  <rect x="73" y="455" width="244" height="113" rx="15" fill="#fff" stroke="#d7c8ec" stroke-width="1.5"/>
+  <rect x="680" y="455" width="346" height="113" rx="15" fill="#fff" stroke="#af91d9" stroke-width="1.5"/>
+  <g fill="none" stroke="#6c42ad" stroke-width="2.3" marker-end="url(#arrow)">
+    <path d="M322 518H674"/>
+    <path d="M781 347V449" stroke-dasharray="6 5"/>
+    <path d="M881 450V348" stroke-dasharray="6 5"/>
+  </g>
+  <g fill="#5b388e" font-size="15">
+    <text x="498" y="501" text-anchor="middle">Ait olduğu zaman adımıyla eşleştirilir</text>
+    <text x="769" y="425" text-anchor="end">Geçmiş aktivite</text>
+    <text x="894" y="425">Sonraki tahminlere düzeltme</text>
+  </g>
+  <g fill="#2d1b48" font-size="21" font-weight="700">
+    <text x="94" y="500">Hareket etiketi</text>
+    <text x="702" y="500">Alt-uzay Kalman filtresi</text>
+  </g>
+  <g fill="#564568" font-size="16">
+    <text x="94" y="528">500 ms gecikmeli</text>
+    <text x="702" y="528">Yalnız Day-0 PCA · 64 boyut</text>
+  </g>
+</svg>

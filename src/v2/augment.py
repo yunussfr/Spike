@@ -34,6 +34,11 @@ class AugSpec:
     p_thin: float = 0.0                   # V9 #14: asimetrik zamansal spike seyreltme olasılığı
     keep_min: float = 0.45                # V9 #14: seyreltmede en düşük spike tutma olasılığı
     keep_max: float = 1.0                 # V9 #14: seyreltmede en yüksek spike tutma olasılığı
+    p_group_atten: float = 0.0            # Pencere boyu sabit küçük kanal grubu kazanç zayıflatması
+    group_frac_min: float = 0.10          # Zayıflatılan kanal grubu alt oranı
+    group_frac_max: float = 0.25          # Zayıflatılan kanal grubu üst oranı
+    group_gain_min: float = 0.15          # Grup kazanç alt sınırı
+    group_gain_max: float = 0.50          # Grup kazanç üst sınırı
 
     @classmethod
     def from_config(cls, cfg: dict[str, Any]) -> "AugSpec":
@@ -43,7 +48,10 @@ class AugSpec:
         return cls(True, float(a["p_drop"]), float(a["k_max_frac"]), float(a["p_gain"]), float(a["sigma_gain"]),
                    float(a.get("sigma_bias", 0.0)), float(cfg["encoder"]["clip"]), float(a.get("sigma_global", 0.0)),
                    float(a.get("sigma_offset", 0.0)), float(a.get("p_swap", 0.0)), float(a.get("swap_frac", 0.0)),
-                   float(a.get("p_thin", 0.0)), float(a.get("keep_min", 0.45)), float(a.get("keep_max", 1.0)))
+                   float(a.get("p_thin", 0.0)), float(a.get("keep_min", 0.45)), float(a.get("keep_max", 1.0)),
+                   float(a.get("p_group_atten", 0.0)), float(a.get("group_frac_min", 0.10)),
+                   float(a.get("group_frac_max", 0.25)), float(a.get("group_gain_min", 0.15)),
+                   float(a.get("group_gain_max", 0.50)))
 
 
 @torch.no_grad()
@@ -87,6 +95,17 @@ def augment_windows(x: torch.Tensor, z0: torch.Tensor, spec: AugSpec, gen: torch
     pert = z0_3d + g_c * delta + b_c                                         # [B, L, C]
     active = (gain_w.to(dev).unsqueeze(1) > 0) | thin_active                 # [B, 1, 1]
     out = torch.where(active, pert, x.clone())                               # [B, L, C]
+    # 3b. pencere boyu sabit küçük kanal grubu kazanç zayıflatması (her 4 ms'de yeniden seçilmez, z0 korunur)
+    if spec.p_group_atten > 0.0:
+        grp_w = torch.rand(B, generator=gen) < spec.p_group_atten            # [B]
+        g_lo = max(1, math.ceil(spec.group_frac_min * C))
+        g_hi = max(g_lo, math.ceil(spec.group_frac_max * C))
+        k_grp = torch.randint(g_lo, g_hi + 1, (B,), generator=gen)           # [B]
+        grp_ranks = torch.rand(B, C, generator=gen).argsort(1).argsort(1)    # [B, C]
+        grp_mask = (grp_ranks < k_grp.unsqueeze(1)) & grp_w.unsqueeze(1)     # [B, C]
+        grp_scale = spec.group_gain_min + (spec.group_gain_max - spec.group_gain_min) * torch.rand(B, 1, generator=gen)
+        scale_c = torch.where(grp_mask, grp_scale.expand(B, C), torch.ones(B, C)).to(dev).unsqueeze(1)  # [B, 1, C]
+        out = z0_3d + (out - z0_3d) * scale_c                                # [B, L, C]
     # 4. kanal düşürme doğrudan z0 tabanına çekilir
     out = torch.where(drop.to(dev).unsqueeze(1), z0_3d.expand_as(out), out)  # [B, L, C]
     # 5. çift tanh sıkıştırması yerine clamp
