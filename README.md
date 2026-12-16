@@ -110,19 +110,6 @@ Aşağıdaki tüm deneyler aynı 4 ms akış protokolü, aynı 500 ms (125 adım
 
 *(Aynı gün oturum-içi referans: NeuroBench SNN = `0,593`, NeuroBench ANN = `0,593`; `Spike V9-500N` Day-0 val = **`0,7489`**.)*
 
-### 2. Loco Primatı (`C=192`, 16 Gün Günler-Arası, 4/4 Temiz) — Genellenebilirlik Kıyaslaması
-
-| Model / Rakip | Tür & Boyut | AYAR (`n=3`) | TEST (`n=2`) | EK (`n=2`) | Tüm TEST+EK (`n=4`) |
-|---|---|---:|---:|---:|---:|
-| `Wiener_D0` (sabit doğrusal) | Doğrusal | — | 0,147 | -0,009 | 0,069 |
-| `G0 + Wiener_M` (uyumlu doğrusal) | Doğrusal | — | 0,215 | 0,081 | 0,148 |
-| `G0 + Wiener_M + RLS` *(en güçlü klasik)* | Doğrusal + RLS | — | 0,325 | 0,245 | 0,285 |
-| `V8 1000N PLIF` (sabit `A`, eski) | SNN · 1,11M | — | 0,105 | -0,566 | -0,231 |
-| `V8 1000N PLIF + G0` (5-seed) | SNN · 1,11M | — | 0,362 | 0,101 | 0,232 |
-| `V8 1000N PLIF + G0 + Kalman` (`D9L`, 5-seed) | SNN · 1,11M | — | 0,423 | 0,191 | 0,307 |
-| `500N PLIF (base)` + `320-PCA Huber-NLMS` | SNN · 304,5k | 0,3972 | 0,4375 | 0,2201 | 0,3288 |
-| `500N PLIF (Aug-B)` + `PCA-Kalman` (stabil) | SNN · 304,5k | 0,3867 | **0,4568** | 0,2083 | 0,3326 |
-| **`500N PLIF (Aug-B) + 320-PCA Huber-NLMS`** *(Önerilen)* | **SNN · 304,5k** | **0,4236** | 0,4455 | **0,2398** | **0,3427** |
 
 ### 3. Altı Temel Ablasyonun Özeti
 
