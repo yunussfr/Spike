@@ -1,0 +1,14 @@
+base: v2_v9.yaml
+
+candidates:
+  excluded: [indy_20160630_01, indy_20170124_01]
+  epochs: 8
+  batches: 96
+  batch_size: 16
+  width: 64
+  lr: 1.0e-3
+  day0_probability: 0.50
+  chunk_ms: 1000.0
+  profile_window_ms: 60000.0
+  profile_prior_ms: 10000.0
+  nlms_rates: [0.001, 0.005, 0.02]
