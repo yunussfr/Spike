@@ -1,0 +1,30 @@
+{
+  "model": "abacus_tinyrsnn",
+  "params": 10502,
+  "mean_firing_rate": 0.03410292683128947,
+  "energy": {
+    "mac_in": 6144.0,
+    "ac_rec": 139.68558830096168,
+    "energy_nj_per_step": 28.39204568664183,
+    "power_uw_250hz": 7.098011421660457
+  },
+  "wall_seconds": 2357.912800699967,
+  "summary": [
+    {
+      "condition": "g0",
+      "day0": 0.7078988552093506,
+      "ayar_mean": 0.484345609943072,
+      "clean_te_mean": 0.49497808516025543,
+      "scrambled_te_mean": -0.11146301031112671,
+      "all_te_mean": 0.3433678112924099
+    },
+    {
+      "condition": "nlms",
+      "day0": 0.6330552697181702,
+      "ayar_mean": 0.5281302134195963,
+      "clean_te_mean": 0.5493402381738027,
+      "scrambled_te_mean": -0.012624025344848633,
+      "all_te_mean": 0.40884917229413986
+    }
+  ]
+}

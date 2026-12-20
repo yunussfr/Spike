@@ -1,0 +1,58 @@
+{
+  "wall_seconds": 2635.1478139000246,
+  "mean_firing_rate": 0.048711210517686114,
+  "energy": {
+    "mac_adapter": 18624.0,
+    "mac_win": 48000.0,
+    "ac_wrec": 12177.802629421529,
+    "mac_readout": 5000.0,
+    "total_mac": 71624.0,
+    "total_ac": 12177.802629421529,
+    "energy_nj_per_step": 340.4304223664794,
+    "power_uw_250hz": 85.10760559161984
+  },
+  "summary": [
+    {
+      "condition": "v9_g0",
+      "day0": 0.20829135179519653,
+      "ayar_mean": 0.3718412220478058,
+      "normal_te_mean": 0.24884140491485596,
+      "scrambled_te_mean": -0.19375678896903992
+    },
+    {
+      "condition": "v9_nlms",
+      "day0": 0.31847649812698364,
+      "ayar_mean": 0.42264119784037274,
+      "normal_te_mean": 0.3421139195561409,
+      "scrambled_te_mean": -0.0365898534655571
+    },
+    {
+      "condition": "v10_g0",
+      "day0": -0.8215367794036865,
+      "ayar_mean": 0.40974705417950946,
+      "normal_te_mean": 0.36148370057344437,
+      "scrambled_te_mean": 0.29120827466249466
+    },
+    {
+      "condition": "v10_nlms",
+      "day0": -0.002086132764816284,
+      "ayar_mean": 0.44857747356096905,
+      "normal_te_mean": 0.3839625045657158,
+      "scrambled_te_mean": 0.2933173403143883
+    },
+    {
+      "condition": "optA_g0",
+      "day0": -0.545834481716156,
+      "ayar_mean": 0.3788055181503296,
+      "normal_te_mean": 0.2506178170442581,
+      "scrambled_te_mean": 0.29130741208791733
+    },
+    {
+      "condition": "optA_nlms",
+      "day0": 0.2271883487701416,
+      "ayar_mean": 0.43127118547757465,
+      "normal_te_mean": 0.3275057077407837,
+      "scrambled_te_mean": 0.2978136017918587
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "model": "unified_tokenizer",
+  "params": 548946,
+  "mean_firing_rate": null,
+  "energy": null,
+  "wall_seconds": 1208.6633048999938,
+  "summary": [
+    {
+      "condition": "g0",
+      "day0": 0.6624019742012024,
+      "ayar_mean": 0.5301028887430826,
+      "clean_te_mean": 0.548269733786583,
+      "scrambled_te_mean": -0.058815181255340576,
+      "all_te_mean": 0.39649850502610207
+    },
+    {
+      "condition": "nlms",
+      "day0": 0.6666920185089111,
+      "ayar_mean": 0.5585601727167765,
+      "clean_te_mean": 0.5840116540590922,
+      "scrambled_te_mean": -0.08745229244232178,
+      "all_te_mean": 0.4161456674337387
+    }
+  ],
+  "train_params": 2944339
+}

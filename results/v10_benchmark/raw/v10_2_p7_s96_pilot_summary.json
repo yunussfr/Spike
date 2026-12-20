@@ -1,0 +1,145 @@
+{
+  "args": {
+    "config": "runs\\colab_v9\\runs_v9\\v9_indy\\config.yaml",
+    "out_dir": "runs\\v10_set_plif_p7_s96_pilot_indy",
+    "primate": "indy",
+    "device": "cuda",
+    "seed": 100,
+    "profile_dim": 7,
+    "n_slots": 96,
+    "adapter_hidden": 32,
+    "pretrain_epochs": 12,
+    "readout_epochs": 5,
+    "rotate": true,
+    "profile_noise": 0.05,
+    "unit_drop_p": 0.3,
+    "unit_drop_frac": 0.2,
+    "prof_block_bins": 25,
+    "prof_lag_bins": 25,
+    "prof_ridge": 40.0,
+    "prof_scale": 4.0,
+    "update_every_s": 10.0,
+    "profile_window_s": 120.0,
+    "prior_s": 10.0,
+    "ema_alpha": 0.35,
+    "nlms_rate": 0.01
+  },
+  "adapter_params": 7695,
+  "total_params": 312205,
+  "eff_rank": 18.650522232055664,
+  "mean_firing_rate": 0.03646169284676623,
+  "energy": {
+    "mac_adapter": 9312.0,
+    "mac_win": 48000.0,
+    "ac_wrec": 9115.42321169156,
+    "mac_readout": 5000.0,
+    "total_mac": 62312.0,
+    "total_ac": 9115.42321169156,
+    "energy_nj_per_step": 294.8390808905224,
+    "power_uw_250hz": 73.7097702226306
+  },
+  "pretrain_report": {
+    "phase": "set_pretrain",
+    "mode": "full",
+    "seed": 100,
+    "best_epoch": 12,
+    "epochs_run": 12,
+    "best_val_r2": 0.6203741803765297,
+    "sec_per_epoch": 30.728322874999623,
+    "wall_seconds": 392.21278359999997,
+    "git_hash": "91a8881"
+  },
+  "readout_report": {
+    "phase": "set_readout",
+    "mode": "readout",
+    "seed": 1100,
+    "best_epoch": 5,
+    "epochs_run": 5,
+    "best_val_r2": 0.652744472026825,
+    "sec_per_epoch": 4.758273519994691,
+    "wall_seconds": 25.1293924000056,
+    "git_hash": "91a8881"
+  },
+  "summary": [
+    {
+      "condition": "day0_prof_g0",
+      "day0": 0.6430070400238037,
+      "ayar_mean": 0.44075094163417816,
+      "ayar_worst": 0.2616317570209503,
+      "clean_te_mean": 0.48250578343868256,
+      "clean_te_worst": 0.38904649019241333,
+      "scrambled_te_mean": -0.06095831096172333,
+      "all_te_mean": 0.3466397598385811
+    },
+    {
+      "condition": "day0_prof_nlms_raw",
+      "day0": 0.6275143623352051,
+      "ayar_mean": 0.5050508032242457,
+      "ayar_worst": 0.321595162153244,
+      "clean_te_mean": 0.5689793725808462,
+      "clean_te_worst": 0.4800371527671814,
+      "scrambled_te_mean": -0.08100807666778564,
+      "all_te_mean": 0.4064825102686882
+    },
+    {
+      "condition": "online_direct_g0",
+      "day0": 0.5417003631591797,
+      "ayar_mean": 0.47219938536485034,
+      "ayar_worst": 0.3909107744693756,
+      "clean_te_mean": 0.5468451728423437,
+      "clean_te_worst": 0.4359736144542694,
+      "scrambled_te_mean": 0.24755999445915222,
+      "all_te_mean": 0.4720238782465458
+    },
+    {
+      "condition": "online_direct_nlms_damped",
+      "day0": 0.598391056060791,
+      "ayar_mean": 0.5125075081984202,
+      "ayar_worst": 0.4108295440673828,
+      "clean_te_mean": 0.5752494782209396,
+      "clean_te_worst": 0.4601161777973175,
+      "scrambled_te_mean": 0.2565215080976486,
+      "all_te_mean": 0.4955674856901169
+    },
+    {
+      "condition": "online_direct_nlms_raw",
+      "day0": 0.5684040188789368,
+      "ayar_mean": 0.5201167464256287,
+      "ayar_worst": 0.4248720705509186,
+      "clean_te_mean": 0.589839905500412,
+      "clean_te_worst": 0.46995580196380615,
+      "scrambled_te_mean": 0.25855328142642975,
+      "all_te_mean": 0.5070182494819164
+    },
+    {
+      "condition": "online_gated_g0",
+      "day0": 0.6430070400238037,
+      "ayar_mean": 0.4417099356651306,
+      "ayar_worst": 0.2665112614631653,
+      "clean_te_mean": 0.48250578343868256,
+      "clean_te_worst": 0.38904649019241333,
+      "scrambled_te_mean": 0.24755999445915222,
+      "all_te_mean": 0.4237693361938
+    },
+    {
+      "condition": "online_gated_nlms_damped",
+      "day0": 0.6275143623352051,
+      "ayar_mean": 0.5034146358569463,
+      "ayar_worst": 0.3097976744174957,
+      "clean_te_mean": 0.5689793725808462,
+      "clean_te_worst": 0.4800371527671814,
+      "scrambled_te_mean": 0.2565215080976486,
+      "all_te_mean": 0.49086490646004677
+    },
+    {
+      "condition": "online_gated_nlms_raw",
+      "day0": 0.6275143623352051,
+      "ayar_mean": 0.5053104758262634,
+      "ayar_worst": 0.32117271423339844,
+      "clean_te_mean": 0.5689793725808462,
+      "clean_te_worst": 0.4800371527671814,
+      "scrambled_te_mean": 0.25855328142642975,
+      "all_te_mean": 0.49137284979224205
+    }
+  ]
+}

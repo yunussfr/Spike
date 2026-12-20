@@ -1,34 +1,25 @@
-# Spike V9-500N — Kronik Beyin-Bilgisayar Arayüzleri için Seyrek, Uyarlanabilir Nöromorfik Dekoder
+# Spike — Kronik Beyin-Bilgisayar Arayüzleri için Seyrek, Nedensel Kapılı Nöromorfik Dekoder
 
 <p align="center">
-  <img src="docs/assets/pipeline_overview.jpg" alt="Spike V9-500N: Kronik BCI Nöromorfik Dekoder Boru Hattı" width="100%" />
+  <img src="docs/assets/pipeline_overview.jpg" alt="Spike: Kronik BCI Nöromorfik Dekoder Boru Hattı" width="100%" />
 </p>
 
-**Spike V9-500N**, kortikal spike sayımlarından (Zenodo 583331 — **Indy** `96` kanal ve **Loco** `192` kanal primat kayıtları) 4 ms akış adımlarında iki boyutlu el hızını $(v_x, v_y)$ çözen, elektrot kaymasına aylarca dayanıklı ve düşük güç tüketimli nöromorfik bir dekoderdir.
-
-> **Özet Başarım (Tek Bakışta Elde Edilenler — `seed=100`, 500 ms gecikmeli gerçek hız etiketleri):**
-> - **Indy (7,5 ay günler-arası, kimliği korunan temiz TEST+EK `n=6`):** Sabit `G0` **0,6124**, 640 ağırlıklı `320-PCA Huber-NLMS` **0,6555** (`full_nlms`: **0,6585**) — 7,5 ay sonra bile NeuroBench aynı-gün tabanını (`0,593`) ve `0,65` hedefini aşar. *(Kopuk 2 kayıt dahil filtresiz `n=8`: **0,5032**; 6-AYAR: **0,6318**; Day-0 val: **0,7489**.)*
-> - **Loco (ikinci primat, `C=192`, Indy ayarlarıyla sıfır değişiklik):** 3-AYAR **0,4236** (`G0`: `0,3728`), 4-TEST+EK **0,3427** (`G0`: `0,2489`, **+0,0938** çevrimiçi kazanç) — klasik `G0 + Wiener + RLS` (`0,285`) ve eski 1.000 nöronlu V9 Kalman (`0,307`) tabanlarının üzerinde.
-> - **Aşırı Hafif ve Hızlı:** Yalnız **304.510 parametre (`1,25 MB`)** — eski 1.000 nöronlu modele göre **3,64× daha küçük**, **15,6× daha az çevrimiçi ağırlık (`640` vs `10.000`)**, adım başına **~81 µs** adaptasyon süresi (`4.000 µs` gerçek zamanlı bütçenin %2'si; V9 Kalman'dan **7,8× daha hızlı**).
-> - **Nöromorfik Enerji Verimliliği (45 nm CMOS):** Ölçülen gerçek **%97,2 seyrek** ateşleme (`f = 0,0281` spike/nöron/4ms, ~7,0 Hz) ile eşdeğer parametreli sürekli ANN (`tau_gru N=272`) karşısında tam ileri yolda **5,25×** (`268,6` vs `1.411,4 nJ/adım`, `67,2 µW @ 250 Hz`), tekrarlayan katmanda **161,3×** (`6,3` vs `1.021,0 nJ/adım`) daha az enerji harcar.
+**Spike**, kortikal spike akışından gerçek zamanlı olarak iki boyutlu el hızını $(v_x, v_y)$ çözen, elektrot kaymasına ve kanal kimliği kopuşlarına karşı dayanıklı, düşük güç tüketimli nöromorfik bir dekoderdir. Mimari, temel **V9-500N** omurgasını son **Nedensel Kapılı Set-PLIF (V10 Seçenek A)** kurtarma hattıyla birleştirir.
 
 ---
 
 ## Bu Mimariyi Farklı Kılan Nedir?
 
-Klasik BCI dekoderleri ya yeni günlerde yeniden eğitim (yeniden kalibrasyon) gerektirir, ya da tüm ağı çevrimiçi güncelleyip gürültü ve gecikmeli geri bildirim altında hızla savrulur. **Spike V9-500N** beş somut tasarım kararıyla bu açmazı çözer:
-
-1. **Omurgayı Dondur, Yalnız Okumayı Özelleştir (`Readout-Only` Day-0):** Çoklu-gün ön-eğitiminden sonra Day-0'da tüm ağı ince ayarlamak yerine 500 nöronlu SNN omurgası **tamamen dondurulur** ve yalnız 5 zaman ölçekli okuma başlığı Day-0'a çapalanır (`branch_readout`, `branch_full`'a karşı 6-AYAR'da **+0,0216**, zor Aralık oturumunda **+0,0652**).
-2. **Kaymaya Aşılı Eğitim (`ÖN` + Seçenek-B Pertürbasyonu):** SNN omurgası geçmiş günler (`ÖN`) ile birlikte pencere boyunca sabit kalan kanal-grubu zayıflatması ve hafif kanal takası (**Seçenek-B**) altında eğitilir; böylece **3,64× daha küçük 500 nöronlu model, 1.000 nöronlu modeli bile geride bırakır** (`0,6555` vs `0,6400`).
-3. **İki Katmanlı Ayrık Adaptasyon (Etiketsiz Giriş + Gecikmeli Çıkış):** Girişteki sinyal kayması hareket etiketi gerektirmeden **`G0` Bayesyen filtresiyle** düzeltilir; gerçek hız geri bildirimi **500 ms gecikmeyle** geldiğinde ise yalnızca Day-0'ın `320` boyutlu PCA alt-uzayındaki **`640` hafif ağırlık** güncellenir.
-4. **Day-0 %95 Huber Hata Kırpması:** Gecikmeli etiketlerdeki ani hedef geçişi uç hataları Day-0 dağılımının %95 sınırında kırpılır; böylece hem Day-0 performansı sıfır kayıpla korunur (`0,7482 → 0,7489`), hem de ağır kaymalı günlerde karmaşık 2. derece Kalman filtresinden **daha yüksek doğruluk** ve **7,8× daha yüksek hız** elde edilir.
-5. **İmplant Düzeyinde Seyrek SNN Verimliliği:** Hızlı/yavaş ikili zaman sabitli (`250 + 250`) PLIF nöronları %97,2 seyrek ateşleyerek eşdeğer parametreli bir GRU'nun AYAR başarımının **%98,8**'ini (**0,6318** vs **0,6395**) ve temiz TEST+EK başarımının **%95,1**'ini (**0,6555** vs **0,6896**) **5,25× daha düşük ileri-yol enerjisiyle** yakalar.
+1. **Omurgayı Dondur, Yalnız Okumayı Özelleştir (`Readout-Only` Day-0):** Çoklu-gün ön-eğitiminden sonra Day-0'da tüm ağı ince ayarlamak yerine PLIF SNN omurgası tamamen dondurulur ve yalnız çoklu zaman ölçekli okuma başlıkları Day-0'a çapalanır.
+2. **Kaymaya Aşılı Eğitim (`ÖN` + Seçenek-B Pertürbasyonu):** Omurga geçmiş günlerle birlikte kanal-grubu zayıflatması ve hafif kanal takası altında eğitilerek gerçek kronik elektrot kaymasına karşı önceden direnç kazanır.
+3. **Ayrık Çift Katmanlı Adaptasyon (Etiketsiz Giriş + Gecikmeli Çıkış):** Girişteki taban/ölçek kayması hareket etiketi gerektirmeden **`G0` Bayesyen filtresiyle** düzeltilir; gecikmeli hız geri bildirimi geldiğinde ise yalnızca düşük boyutlu PCA alt-uzayındaki hafif düzeltme ağırlıkları güncellenir.
+4. **Huber Hata Kırpması:** Gecikmeli geri bildirimdeki ani hedef geçişi uç hataları Day-0 dağılım sınırında kırpılarak hem Day-0 kararlılığı korunur hem de karmaşık ikinci derece filtrelere gerek kalmaz.
+5. **İmplant Düzeyinde Seyrek SNN Verimliliği:** Hızlı ve yavaş öğrenilebilir zar zaman sabitli PLIF nöronları yüksek seyrek ateşleme ile sürekli ANN rakiplerine göre çok daha düşük enerji bütçesinde çalışır.
+6. **Nedensel Kapılı Çift Yol (`V9-500N` + `Set-PLIF`):** Kanal kimliğinin korunduğu normal günlerde doğrudan keskin ana hat (`V9-500N`) çalışır; elektrot düzeninin tamamen koptuğu günlerde ise nedensel kosinüs kapısı otomatik olarak kanal sırasından bağımsız **`Set-PLIF`** kurtarma hattını devreye alır.
 
 ---
 
 ## Mimari Parçaları (Görsel Modül Rehberi)
-
-Boru hattındaki beş renk kodlu bileşenin her biri tek bir sorumluluğu üstlenir:
 
 ### 1. G0 Bayesyen Giriş Uyumu *(Turkuaz)*
 <p align="center">
@@ -44,81 +35,100 @@ Ham kortikal spike sayımlarındaki günler-arası taban/ölçek kaymalarını v
   <img src="docs/assets/part2_augB_multiday.jpg" alt="Modül 2: Çoklu-Gün Ön-Eğitimi ve Seçenek-B Pertürbasyonu" width="76%" />
 </p>
 
-Geçmiş kayıt günlerini pencere boyu sabit kanal-grubu zayıflatması ve hafif kanal takasıyla birleştirerek omurgayı gerçek kronik elektrot kaymasına karşı çevrimdışı aşılama ile eğitir.
+Geçmiş kayıt günlerini pencere boyu sabit kanal-grubu zayıflatması ve hafif kanal takasıyla birleştirerek omurgayı kronik elektrot kaymasına karşı çevrimdışı aşılama ile eğitir.
 
 ---
 
-### 3. Donuk 500N Hızlı/Yavaş PLIF SNN Omurgası *(İndigo / Mor)*
+### 3. Donuk Hızlı/Yavaş PLIF SNN Omurgası *(İndigo / Mor)*
 <p align="center">
-  <img src="docs/assets/part3_plif_backbone.jpg" alt="Modül 3: Donuk 500 Nöronlu Hızlı/Yavaş PLIF SNN Omurgası" width="76%" />
+  <img src="docs/assets/part3_plif_backbone.jpg" alt="Modül 3: Donuk Hızlı/Yavaş PLIF SNN Omurgası" width="76%" />
 </p>
 
-250 hızlı ve 250 yavaş öğrenilebilir zar zaman sabitli (`τ_mem`) PLIF nöronuyla ağırlıkları sabitlenmiş halde %97,2 seyrek ikili spike üreterek düşük enerjili zamansal nöral temsiller çıkarır.
+Hızlı ve yavaş öğrenilebilir zar zaman sabitli ($\tau_{\text{mem}}$) PLIF nöronlarıyla ağırlıkları sabitlenmiş halde seyrek ikili spike üreterek düşük enerjili zamansal nöral temsiller çıkarır.
 
 ---
 
-### 4. 5 Zaman Ölçekli Çapalı Okuma Başlıkları *(Zümrüt Yeşili)*
+### 4. Çoklu Zaman Ölçekli Çapalı Okuma Başlıkları *(Zümrüt Yeşili)*
 <p align="center">
-  <img src="docs/assets/part4_multiscale_readout.jpg" alt="Modül 4: 5 Zaman Ölçekli Çapalı Okuma Başlıkları" width="76%" />
+  <img src="docs/assets/part4_multiscale_readout.jpg" alt="Modül 4: Çoklu Zaman Ölçekli Çapalı Okuma Başlıkları" width="76%" />
 </p>
 
-Donuk omurganın seyrek spike çıkışlarını beş farklı üstel sönümleme penceresinde (`κ₁…κ₅`) biriktirip Day-0 çapa ağırlıklarıyla (`W₀`) etiketsiz temel 2B hız tahminine (`v₀`) dönüştürür.
+Donuk omurganın seyrek spike çıkışlarını farklı üstel sönümleme pencerelerinde ($\kappa_i$) biriktirip Day-0 çapa ağırlıklarıyla ($W_0$) etiketsiz temel el hızı tahminine ($v_0$) dönüştürür.
 
 ---
 
-### 5. 500 ms Gecikme Telafili 320-PCA Huber-NLMS Adaptasyonu *(Kızıl / Mercan)*
+### 5. Gecikme Telafili PCA Huber-NLMS Adaptasyonu *(Kızıl / Mercan)*
 <p align="center">
-  <img src="docs/assets/part5_pca_huber_nlms.jpg" alt="Modül 5: 320-PCA Huber-Kırpmalı Gecikmeli NLMS Adaptasyonu" width="76%" />
+  <img src="docs/assets/part5_pca_huber_nlms.jpg" alt="Modül 5: PCA Huber-Kırpmalı Gecikmeli NLMS Adaptasyonu" width="76%" />
 </p>
 
-500 ms (125 adım) gecikmeli gelen gerçek hız etiketini halka tampondaki eski `5×64=320` PCA özellikleriyle eşleyip Day-0 %95 Huber kırpmasıyla yalnızca `640` hafif düzeltme ağırlığını (`ΔW`) güncelleyerek nihai tahmini (`v̂ = v₀ + ΔW`) üretir.
+Gecikmeli gelen gerçek hız etiketini halka tampondaki ilgili geçmiş PCA özellikleriyle eşleyip Huber kırpmasıyla yalnızca hafif düzeltme ağırlıklarını ($\Delta W$) güncelleyerek nihai tahmini ($\hat{v} = v_0 + \Delta W$) üretir.
+
+---
+
+### 6. Nedensel Kosinüs Kapısı & Set-PLIF Kurtarma Yolu *(Safir Mavisi)*
+<p align="center">
+  <img src="docs/assets/part6_causal_gate_set_plif.jpg" alt="Modül 6: Nedensel Kosinüs Kapısı ve Set-PLIF Kurtarma Yolu" width="76%" />
+</p>
+
+Yalnız geçmiş gecikmeli geri bildirimden hesaplanan fiziksel kanal profiliyle Day-0 hizasını sürekli denetler; normal günlerde ana **`V9-500N`** hattını korurken, kanal kimliği koptuğunda yalnızca kazançlı FiLM ve sıra-bağımsız slot eşleyiciyle **`Set-PLIF`** kurtarma hattını ve sönümlü NLMS'i devreye alır.
 
 ---
 
 ## Soyut Mantık: Parçalar Birlikte Nasıl Çalışır?
 
-Bu mimariyi karmaşık denklemler olmadan tek bir zihinsel modelle özetlemek mümkündür: **ses stüdyosu + sabit kulak + uyarlanabilir tercüman**.
+Bu mimariyi karmaşık denklemler olmadan tek bir zihinsel modelle özetlemek mümkündür: **ses stüdyosu + sabit kulak + uyarlanabilir tercüman + akıllı sigorta şalteri**.
 
-- **Modül 1 (`G0`) bir ses mikseri gibidir:** Ertesi gün bazı mikrofonların sesi kısılmış, bazılarının dip gürültüsü artmış veya bir mikrofon tamamen susmuş olabilir. `G0`, konuşmanın ne anlama geldiğine (etikete) hiç bakmadan her mikrofonun ses seviyesini ilk günkü dengesine geri çeker.
-- **Modül 2 (`ÖN + Seçenek-B`) zorlu koşul provasıdır:** Omurga yalnızca tek bir kusursuz günün kaydıyla değil, geçmiş haftaların doğal değişimleri ve eğitim sırasında kasıtlı olarak kısılıp yer değiştiren mikrofon gruplarıyla çalıştırılır; böylece tek bir kanala ezberlemek yerine topluluk dinamiğine güvenmeyi öğrenir.
-- **Modül 3 (`Donuk 500N PLIF SNN`) sabit, enerji tasarruflu kulaktır:** Yeni günde kulağın iç yapısına dokunulmaz (ağırlıklar donuktur). Hızlı nöronlar ani yön değişimlerini, yavaş nöronlar ise kol hareketinin sürekliliğini izler; nöronların %97'den fazlası her adımda sessiz kalarak pil/ısı bütçesini korur.
-- **Modül 4 (`5 Ölçekli Çapalı Okuma`) anlık temel çeviridir:** Kulağın duyduğu seyrek darbeleri 5 farklı hafıza uzunluğunda özetleyip ilk günün kurallarıyla (`W₀`) hemen bir hız tahmini (`v₀`) üretir; geri bildirimin hiç olmadığı oturumlarda bile sistem bu yoldan tek başına çalışır.
-- **Modül 5 (`320-PCA Huber-NLMS`) sakin ve tutumlu bir tercümandır:** Yarım saniye gecikmeyle "aslında el biraz daha sağa gitti" geri bildirimi geldiğinde, tüm beyni yeniden eğitmek yerine yalnız Day-0'da en çok bilgi taşıyan 320 eksendeki `640` küçük düzeltme düğmesini çevirir. **Huber kırpması** ise ani hedef geçişlerindeki büyük ama geçici hatalarda tercümanın panikleyip ayarları bozmasını engeller.
+- **Modül 1 (`G0`) bir ses mikseri gibidir:** Ertesi gün bazı mikrofonların sesi kısılmış, dip gürültüsü artmış veya bir mikrofon tamamen susmuş olabilir. `G0`, konuşmanın ne anlama geldiğine (etikete) hiç bakmadan her mikrofonun ses seviyesini ilk günkü dengesine geri çeker.
+- **Modül 2 (`ÖN + Seçenek-B`) zorlu koşul provasıdır:** Omurga yalnızca tek bir kusursuz günün kaydıyla değil, geçmiş günlerin doğal değişimleri ve eğitim sırasında kasıtlı olarak kısılıp yer değiştiren mikrofon gruplarıyla çalıştırılır; böylece tek bir kanala ezberlemek yerine topluluk dinamiğine güvenmeyi öğrenir.
+- **Modül 3 (`Donuk PLIF SNN`) sabit, enerji tasarruflu kulaktır:** Yeni günde kulağın iç yapısına dokunulmaz (ağırlıklar donuktur). Hızlı nöronlar ani yön değişimlerini, yavaş nöronlar ise kol hareketinin sürekliliğini izler; nöronların büyük çoğunluğu her adımda sessiz kalarak güç bütçesini korur.
+- **Modül 4 (`Çapalı Okuma`) anlık temel çeviridir:** Kulağın duyduğu seyrek darbeleri farklı hafıza uzunluklarında özetleyip ilk günün kurallarıyla hemen bir hız tahmini üretir; geri bildirimin hiç olmadığı oturumlarda bile sistem bu yoldan tek başına çalışır.
+- **Modül 5 (`PCA Huber-NLMS`) sakin ve tutumlu bir tercümandır:** Gecikmeyle "aslında el biraz daha sağa gitti" geri bildirimi geldiğinde, tüm beyni yeniden eğitmek yerine yalnız en çok bilgi taşıyan ana eksenlerdeki küçük düzeltme düğmelerini çevirir; Huber kırpması ise ani hedef geçişlerindeki geçici hatalarda paniklemesini önler.
+- **Modül 6 (`Nedensel Kapı + Set-PLIF`) akıllı sigorta şalteri ve kimliksiz yedek stüdyodur:** Normal günlerde şalter en keskin ana hattan şaşmaz; fakat bir sabah mikrofon kabloları tamamen yer değiştirmişse, kapı yalnızca geçmiş geri bildirimden haritanın koptuğunu fark edip şalteri otomatik olarak `Set-PLIF` yedek hattına geçirir. Yedek hat kablo numarasına değil her nöronun kendi hareket karakterine (hız, ivme, sürat, ritim) bakarak kanalları düzenli raflara yerleştirir ve çözümü sıfırdan kurtarır.
 
 ---
 
-## Şu Ana Kadar Yapılan Tüm Karşılaştırmalar ve Ablasyonlar
+## Karşılaştırma Tabloları
 
-Aşağıdaki tüm deneyler aynı 4 ms akış protokolü, aynı 500 ms (125 adım) gecikmeli kesin ön-tahmin (*prequential*) sırası ve Day-0 `train` üzerinde sıfır-sızıntılı PCA/Huber eşikleriyle gerçekleştirilmiştir.
+Tüm deneyler Zenodo 583331 (**Indy** `C=96`, **Loco** `C=192`) üzerinde 4 ms nedensel akış, ortak `G0` giriş uyumu ve 500 ms gecikmeli Day-0 `320-PCA` %95 Huber-NLMS protokolüyle (`seed=100`, sıfır gelecek sızıntısı) yürütülmüştür.
 
-### 1. Indy Primatı (`C=96`, 7,5 Ay Günler-Arası) — Tüm Rakip Modellerle Karşılaştırma
+### 1. Indy (`C=96`, 7,5 Ay Günler-Arası) — 2026 SOTA Rakipleri ve Spike Ailesi
 
-| Model / Rakip | Tür & Boyut | AYAR (`n=6`) | TEST (`n=2`) | EK (`n=6`) | Tüm TEST+EK (`n=8`) | Temiz TEST+EK (`n=6`) | İleri Enerji (45 nm) |
-|---|---|---:|---:|---:|---:|---:|---:|
-| `Wiener_D0` (sabit doğrusal) | Doğrusal | 0,210 | -0,226 | 0,156 | 0,061 | — | — |
-| `G0 + Wiener_M` (uyumlu doğrusal) | Doğrusal | 0,300 | 0,040 | 0,256 | 0,202 | — | — |
-| `G0 + Wiener_M + RLS` *(en güçlü klasik)* | Doğrusal + RLS | 0,429 | 0,305 | 0,449 | 0,413 | — | — |
-| `V8 1000N PLIF` (sabit `A`, eski) | SNN · 1,11M | — | 0,061 | 0,229 | 0,187 | — | ~1.000+ nJ |
-| `V9 1000N PLIF + G0` (`v9aug`, 5-seed) | SNN · 1,11M | — | 0,260 | 0,462 | 0,412 | — | ~1.000+ nJ |
-| `V9 1000N PLIF + G0 + Kalman` (`D9L`, 5-seed) | SNN · 1,11M | — | 0,368 | 0,518 | 0,481 | — | ~1.000+ nJ |
-| `1000N PLIF (readout) + Tam NLMS` (10k ağ.) | SNN · 1,11M | 0,6395 | — | — | 0,4986 | 0,6400 | ~1.000+ nJ |
-| `500N PLIF (base)` + `320-PCA Huber-NLMS` | SNN · 304,5k | 0,6127 | — | — | 0,4882 | 0,6371 | 268,6 nJ |
-| `500N PLIF (Yalnız Day-0)` + `320-PCA Huber-NLMS` | SNN · 304,5k | 0,6140 | 0,3606 | 0,5127 | 0,4747 | 0,5973 | 268,5 nJ |
-| `500N PLIF (Aug-B)` + `PCA-Kalman` (stabil) | SNN · 304,5k | 0,6299 | 0,3119 | 0,5474 | 0,4885 | 0,6407 | 268,6 nJ *(+2.629 nJ KF)* |
-| **`500N PLIF (Aug-B) + 320-PCA Huber-NLMS`** *(Önerilen)* | **SNN · 304,5k** | **0,6318** | **0,3395** | **0,5578** | **0,5032** | **0,6555** | **268,6 nJ** (`67,2 µW`) |
-| `272N tau_gru (Aug-B) + 320-PCA Huber-NLMS` | **ANN · 304,4k** | **0,6395** | 0,3357 | **0,5767** | **0,5164** | **0,6896** | **1.411,4 nJ** (**5,25× pahalı**) |
+| Model (Aile & Yıl) | Aktif Param | İleri Enerji (45 nm) | DAY0 Val | 6-AYAR | Temiz `n=6` (`G0` / `+NLMS`) | Kopuk `n=2` (`G0` / `+NLMS`) | **Tüm `n=8` (Filtresiz)** |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `G0 + Wiener + RLS` *(en güçlü klasik)* | ~2k | — | — | `0,429` | — | — | `0,413` |
+| **Resmî APST** *(Eyl 2026, donuk Day-0, `10+5` ep)* | 3.550.492 | Yoğun TF | `0,7317` | `0,4539` | `0,4277` / `0,5160` | `-0,0387` / `-0,0203` | `0,3819` |
+| **Resmî APST** *(Eyl 2026, çevrimiçi 10 sn profil)* | 3.550.492 | Yoğun TF | `0,5658` | `0,3633` | `0,3785` / `0,4294` | `+0,1731` / `+0,1714` | `0,3649` |
+| **ABACUS / `tinyRSNN`** *(Ara 2026, Zenke Lab SNN)* | **10.502** | **28,4 nJ** (`7,1 µW`) | `0,7079` | `0,5281` | `0,4950` / `0,5493` | `-0,1115` / `-0,0126` | `0,4088` |
+| **Unified Tokenizer (UT)** *(Ara 2026, NeuralVAE+GRU)* | 548.946 | Yoğun Conv2D+GRU | `0,6667` | `0,5586` | `0,5483` / `0,5840` | `-0,0588` / `-0,0875` | `0,4161` |
+| `V9 1000N PLIF + G0 + Kalman` *(eski taban)* | 1.110.000 | ~1.000+ nJ | — | — | — | — | `0,4810` |
+| **Spike V9-500N** *(`55+40` ep)* | 304.510 | 268,6 nJ (`67,2 µW`) | `0,7491` | `0,6319` | `0,6129` / `0,6558` | `-0,0744` / `+0,0488` | `0,5040` |
+| `tau_gru N=272` ANN *(eşdeğer param., 5,25× enerji)* | 304.378 | 1.411,4 nJ (`352,8 µW`) | **`0,7625`** | **`0,6395`** | `0,6685` / **`0,6896`** | `~0,00` | `0,5164` |
+| **Spike V10.2 Set-PLIF** *(7B/96-slot tek başına)* | 312.205 | 294,4 nJ (`73,6 µW`) | `0,6067` | `0,5537` | `0,5438` / `0,5833` | `+0,2855` / `+0,2964` | `0,5116` *(raw: `0,5186`)* |
+| **Spike V10 Seçenek A (Nedensel Kapı, `G0`)** | 304–312k | **67–74 µW** | `0,7487` | `0,5836` | `0,6129` | `+0,2779` | `0,5292` |
+| **Spike V10 Seçenek A (Nedensel Kapı, `+NLMS`)** | 304–312k | **67–74 µW** | **`0,7491`** | **`0,6319`** | **`0,6558`** | **`+0,3059`** | **`0,5683` (#1)** |
 
-*(Aynı gün oturum-içi referans: NeuroBench SNN = `0,593`, NeuroBench ANN = `0,593`; `Spike V9-500N` Day-0 val = **`0,7489`**.)*
+*(Aynı gün NeuroBench referansı: SNN `0,593`, ANN `0,593`. Eşit kısa eğitim `10+5` ep temiz `n=6` `+NLMS`: Resmî SPINT `-0,0414`, Resmî APST `0,5162`, Spike `0,6047`.)*
 
+### 2. Loco (`C=192`, 16 Gün, Sıfır Ayar Değişikliği) — Sigorta Testi
 
-### 3. Altı Temel Ablasyonun Özeti
+| Model / Koşul | Parametre | Enerji (`250 Hz`) | DAY0 Val | 3-AYAR | Normal TEST+EK (`n=4`) | %100 Sentetik Kopuk TE (`n=4`) |
+|---|---:|---:|---:|---:|---:|---:|
+| **Resmî APST** *(önceki pilot)* | 3.550.492 | Yoğun TF | — | — | `-1,016` | — |
+| `G0 + Wiener + RLS` | ~4k | — | — | — | `0,285` | — |
+| **Spike V9-500N** (`G0` / `+NLMS`) | 352.510 | 122 µW | `0,2083` / **`0,3185`** | `0,3718` / `0,4226` | `0,2488` / `0,3421` | `-0,1938` / `-0,0366` |
+| **Spike V10.2 Set-PLIF** (`G0` / `+NLMS`) | **312.205** | **85,1 µW** | `-0,8215` / `-0,0021` | `0,4097` / **`0,4486`** | `0,3615` / **`0,3840` (#1)** | `+0,2912` / `+0,2933` |
+| **Spike V10 Seçenek A** (`G0` / `+NLMS`) | 312–352k | 85–122 µW | `-0,5458` / `0,2272` | `0,3788` / `0,4313` | `0,2506` / `0,3275` | `+0,2913` / **`+0,2978` (#1)** |
 
-1. **Day-0 İnce Ayar Ablasyonu (`1000N`):** `branch_readout` (`0,5839`) > `branch_none` (`0,5754`) > `branch_full` (`0,5623`). Omurgayı dondurmak uzak kaymada **+0,0652** koruma sağladı.
-2. **Küçültme (`1000N → 500N`) + Seçenek-B:** Yalnız küçültme Aralık gününde kırılganlık yarattı (`500n_base`), ancak Seçenek-B eklendiğinde `500n_augB` **3,64× küçük modelle** `1000n_readout`'ı temiz TEST+EK'te geçti (`0,6555` vs `0,6400`).
-3. **Çevrimiçi Kural Ablasyonu (`32-PCA` vs `320-PCA` vs `Kalman` vs `Huber`):** 32 bileşen uzak günlerde dar kaldı (`-0,020`), sönümlemesiz Kalman savruldu (`0,4801`), **Day-0 %95 Huber kırpmalı 320-PCA NLMS** ise test edilen 4 modelin tamamında (Indy PLIF, Indy `tau_gru`, Indy Day-0-only, Loco PLIF) 1. oldu ve stabilize Kalman'dan **7,8× daha hızlı** çalıştı (`~81–88 µs` vs `~626–721 µs`).
-4. **Çoklu-Gün Ön-Eğitimi (`ÖN + Day-0` vs `Yalnız Day-0`):** Tek günle bile ilk günden çalışıyor (`0,5973` temiz TEST+EK), fakat 7 geçmiş `ÖN` günü 7,5 aylık kalıcılığa **+0,0583 (`pca_nlms_clip`) / +0,0683 (`G0`)** net katkı koyuyor.
-5. **SNN (`PLIF N=500`) vs Eşdeğer Parametreli ANN (`tau_gru N=272`) Pareto Sınırı:** Sürekli `tau_gru` ham R²'de üst sınırı belirliyor (`0,6896` temiz TEST+EK), `PLIF` ise AYAR'ın **%98,8**'ini / temiz TEST+EK'in **%95,1**'ini **5,25× daha düşük ileri-yol enerjisi** ve **161,3× daha düşük tekrarlayan katman enerjisiyle** yakalıyor.
-6. **Kanal Kimliği Kopan 2 Kayıt (`ρ ≈ 0` Yapısal Sınırı):** `indy_20160630_01` ve `indy_20170124_01` oturumlarında 96 kanalın yön seçiciliği Day-0 ve komşu günlerle sıfır korelasyonludur; bu iki kayıtta hem `PLIF` hem `tau_gru` düştüğünden (`G0 ≈ -0,05..-0,10`) bu sınır SNN'e değil kanal-indeksine sabitlenmiş giriş katmanına aittir ve tüm Indy raporlarında hem temiz (`n=6`) hem filtresiz (`n=8`) olarak şeffaf biçimde sunulmuştur.
+### 3. Mimari Önerilerin Gelişimi (Indy `C=96`, `+NLMS`)
+
+| Öneri / Varyant | Yapısal Fark | Eğitim | Param | Temiz `n=6` | Kopuk `n=2` | **Tüm `n=8`** |
+|---|---|---|---:|---:|---:|---:|
+| **V10.0 Set-PLIF** *(Pilot 1)* | `4B` profil, `64` slot, `γ+β` FiLM | `12+5` ep | ~294k | `0,4256` | `+0,1544` | `0,3578` |
+| **V10.1 Set-PLIF** *(Pilot 2)* | `4B` profil, `64` slot, güncellenmiş profil penceresi | `12+5` ep | 294.068 | `0,4551` | `+0,1772` | `0,3856` |
+| **V10.2 Set-PLIF** *(Pilot)* | `7B` fiziksel profil, `96` slot, yalnız-kazanç FiLM, sönümlü NLMS | `12+5` ep | 312.205 | `0,5752` | `+0,2565` | `0,4956` |
+| **V10.2 Set-PLIF** *(Tam)* | Aynı mimari tam eğitim (`damped` / `raw`) | `55+40` ep | 312.205 | `0,5830` | `+0,2970` | `0,5115` *(raw: `0,5186`)* |
+| **V10 Seçenek A (Kapılı)** | Nedensel kosinüs kapılı çift yol (`V9-500N` + `V10.2`) | Hazır | 304–312k | **`0,6558`** | **`+0,3059`** | **`0,5683`** |
 
 ---
 
@@ -129,30 +139,24 @@ uv sync
 uv run pytest tests/v2/
 ```
 
-Ana deney sürücüleri:
-
 ```bash
-# 1. Day-0 ince ayar, 32-PCA ve 500N küçültme çalışması
-uv run python experiments/v2_v9_study.py all --out-dir runs/v9_specialization_shrink --device cuda --seed 100
-
-# 2. 320-PCA NLMS vs Kalman + Huber kırpma + Seçenek-B çalışması
+# V9-500N (Aug-B + 320-PCA Huber-NLMS)
 uv run python experiments/v2_v9_kalman_aug_study.py all --out-dir runs/v9_kalman_augB --device cuda --seed 100
 
-# 3. Hakem ablasyon paketi (Yalnız Day-0, tau_gru vs PLIF + SOP/enerji, Loco 500N)
-uv run python experiments/v2_v9_quick_decision.py all --out-dir runs/v9_quick_decision --device cuda --seed 100
+# V10.2 Set-PLIF (7B fiziksel profil, 96 slot)
+uv run python experiments/v2_v10_set_plif.py --out-dir runs/v10_set_plif_p7_s96_full_indy --profile-dim 7 --n-slots 96
 
-# 4. Doğrusal Wiener/RLS tabanları
-uv run python experiments/v2_v9_wiener_rls.py --config configs/v2_v9.yaml
+# V10 Seçenek A (Nedensel Kapı) + 2026 SOTA Rakipleri + Loco Sigorta Testi
+uv run python experiments/v2_v10_optionA_and_apst.py
+uv run python experiments/v2_v10_paket1_rivals.py
+uv run python experiments/v2_v10_loco_insurance.py
 ```
 
 ---
 
 ## Teknik Belgeler ve Detaylı Raporlar
 
-- **Mimari ve Denklemler:** [ARCHITECTURE.md](ARCHITECTURE.md) · [Karar Kayıtları](docs/Decision.md) · [Fazlar](docs/PhasesV2.md)
-- **Güncel Çalışma Raporları:**
-  - [Day-0 Özelleşme, 32-PCA ve 500N Küçültme Raporu](results/v9_study_20261215/specialization_shrink_report.md)
-  - [320-PCA NLMS vs Kalman + Huber Kırpma + Seçenek-B Raporu](results/v9_study_20261215/kalman_augB_report.md)
-  - [Hızlı Karar Paketi (Yalnız Day-0, PLIF vs tau_gru + Enerji, Loco)](results/v9_study_20261215/quick_decision_report.md)
-- **V9 Taban Sonuçları:** [Wiener/RLS](results/v9/wiener_rls_table.md) · [F6 TEST](results/v9/f6_test_table.md) · [F6 EK](results/v9/f6_ext_table.md) · [Stabilizasyon & Simülasyon](docs/V9_Bolum2_Teshis_ve_Kalibrasyon.md)
-- **Lisans:** [MIT](LICENSE)
+- **V10 Kıyaslama ve Öneriler:** [Indy 2026 SOTA Kıyaslama Raporu](results/v10_benchmark/paket1_indy_report.md) · [Loco Sigorta Raporu](results/v10_benchmark/loco_insurance_report.md) · [V10 Öneri Gelişim Raporu](results/v10_benchmark/v10_proposals_report.md) · [Özet Grafiği](results/v10_benchmark/indy_paket1_summary.png) · [Oturum Grafiği](results/v10_benchmark/indy_paket1_sessions.png)
+- **Günler-Arası Pilotlar:** [Aday Kıyaslaması (TCN/ABACUS/APST/SPINT)](docs/Crossday_Candidates.md) · [Kısa Resmî Kıyas (`10+5` ep)](docs/Indy_Short_Comparison.md) · [Ham Çıktılar](results/crossday_pilots/)
+- **V9 Çalışma Raporları:** [Day-0 Özelleşme & 500N](results/v9_study_20261215/specialization_shrink_report.md) · [320-PCA NLMS vs Kalman & Aug-B](results/v9_study_20261215/kalman_augB_report.md) · [Hızlı Karar (PLIF vs `tau_gru`, Loco)](results/v9_study_20261215/quick_decision_report.md) · [Önceki Çıkış/RL Önerileri](results/v9_readout_proposals/)
+- **Mimari ve Karar Kayıtları:** [ARCHITECTURE.md](ARCHITECTURE.md) · [Karar Kayıtları](docs/Decision.md) · [Fazlar](docs/PhasesV2.md) · [Lisans (MIT)](LICENSE)

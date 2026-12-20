@@ -1,0 +1,794 @@
+[
+  {
+    "model": "spike",
+    "session": "indy_20160624_03",
+    "group": "AYAR",
+    "split": "val",
+    "day": 2,
+    "eval_start": 97143,
+    "eval_end_exclusive": 113665,
+    "bins": 16522,
+    "frozen_r2": 0.6380143761634827,
+    "rates": [
+      0.001,
+      0.005,
+      0.01,
+      0.02
+    ],
+    "nlms_r2": [
+      0.6527354717254639,
+      0.6516434550285339,
+      0.6362802982330322,
+      0.6162065267562866
+    ],
+    "checkpoint_sha256": "aa32a4d97742bee64129c88551b133947688165f2aebe56c08bdc1d256f4eeaa",
+    "parameters": 304510
+  },
+  {
+    "model": "apst",
+    "session": "indy_20160624_03",
+    "group": "AYAR",
+    "split": "val",
+    "day": 2,
+    "eval_start": 97143,
+    "eval_end_exclusive": 113665,
+    "bins": 16522,
+    "frozen_r2": 0.6461941003799438,
+    "rates": [
+      0.001,
+      0.005,
+      0.01,
+      0.02
+    ],
+    "nlms_r2": [
+      0.670028805732727,
+      0.6770120859146118,
+      0.6710714101791382,
+      0.6496028900146484
+    ],
+    "checkpoint_sha256": "5060b7796b7b93779f250f4bb33d931b6d70f1e05e04f7cbe37878bdc2b45b28",
+    "parameters": 3550492
+  },
+  {
+    "model": "spint",
+    "session": "indy_20160624_03",
+    "group": "AYAR",
+    "split": "val",
+    "day": 2,
+    "eval_start": 97143,
+    "eval_end_exclusive": 113665,
+    "bins": 16522,
+    "frozen_r2": -0.00031387805938720703,
+    "rates": [
+      0.001,
+      0.005,
+      0.01,
+      0.02
+    ],
+    "nlms_r2": [
+      -0.08835089206695557,
+      -0.25968581438064575,
+      -0.45959776639938354,
+      -0.9021151065826416
+    ],
+    "checkpoint_sha256": "f214c95f5cfb954f4a2c7fdda75e650ecf8e5b238f931e1dcd469ea65fcfdec7",
+    "parameters": 4594888
+  },
+  {
+    "model": "spike",
+    "session": "indy_20160927_04",
+    "group": "AYAR",
+    "split": "val",
+    "day": 97,
+    "eval_start": 77645,
+    "eval_end_exclusive": 87522,
+    "bins": 9877,
+    "frozen_r2": 0.4991784989833832,
+    "rates": [
+      0.001,
+      0.005,
+      0.01,
+      0.02
+    ],
+    "nlms_r2": [
+      0.5338978171348572,
+      0.595457911491394,
+      0.6178737878799438,
+      0.6183695793151855
+    ],
+    "checkpoint_sha256": "aa32a4d97742bee64129c88551b133947688165f2aebe56c08bdc1d256f4eeaa",
+    "parameters": 304510
+  },
+  {
+    "model": "apst",
+    "session": "indy_20160927_04",
+    "group": "AYAR",
+    "split": "val",
+    "day": 97,
+    "eval_start": 77645,
+    "eval_end_exclusive": 87522,
+    "bins": 9877,
+    "frozen_r2": 0.3418576121330261,
+    "rates": [
+      0.001,
+      0.005,
+      0.01,
+      0.02
+    ],
+    "nlms_r2": [
+      0.37850221991539,
+      0.4140625596046448,
+      0.4108619689941406,
+      0.3827090263366699
+    ],
+    "checkpoint_sha256": "5060b7796b7b93779f250f4bb33d931b6d70f1e05e04f7cbe37878bdc2b45b28",
+    "parameters": 3550492
+  },
+  {
+    "model": "spint",
+    "session": "indy_20160927_04",
+    "group": "AYAR",
+    "split": "val",
+    "day": 97,
+    "eval_start": 77645,
+    "eval_end_exclusive": 87522,
+    "bins": 9877,
+    "frozen_r2": -0.0011753439903259277,
+    "rates": [
+      0.001,
+      0.005,
+      0.01,
+      0.02
+    ],
+    "nlms_r2": [
+      -0.02002584934234619,
+      -0.1553087830543518,
+      -0.3429238200187683,
+      -0.7336435914039612
+    ],
+    "checkpoint_sha256": "f214c95f5cfb954f4a2c7fdda75e650ecf8e5b238f931e1dcd469ea65fcfdec7",
+    "parameters": 4594888
+  },
+  {
+    "model": "spike",
+    "session": "indy_20161011_03",
+    "group": "AYAR",
+    "split": "val",
+    "day": 111,
+    "eval_start": 141029,
+    "eval_end_exclusive": 155032,
+    "bins": 14003,
+    "frozen_r2": 0.4382677972316742,
+    "rates": [
+      0.001,
+      0.005,
+      0.01,
+      0.02
+    ],
+    "nlms_r2": [
+      0.478026419878006,
+      0.5438363552093506,
+      0.5668049454689026,
+      0.5679285526275635
+    ],
+    "checkpoint_sha256": "aa32a4d97742bee64129c88551b133947688165f2aebe56c08bdc1d256f4eeaa",
+    "parameters": 304510
+  },
+  {
+    "model": "apst",
+    "session": "indy_20161011_03",
+    "group": "AYAR",
+    "split": "val",
+    "day": 111,
+    "eval_start": 141029,
+    "eval_end_exclusive": 155032,
+    "bins": 14003,
+    "frozen_r2": 0.3661423921585083,
+    "rates": [
+      0.001,
+      0.005,
+      0.01,
+      0.02
+    ],
+    "nlms_r2": [
+      0.41247087717056274,
+      0.44218114018440247,
+      0.4409031867980957,
+      0.4234287142753601
+    ],
+    "checkpoint_sha256": "5060b7796b7b93779f250f4bb33d931b6d70f1e05e04f7cbe37878bdc2b45b28",
+    "parameters": 3550492
+  },
+  {
+    "model": "spint",
+    "session": "indy_20161011_03",
+    "group": "AYAR",
+    "split": "val",
+    "day": 111,
+    "eval_start": 141029,
+    "eval_end_exclusive": 155032,
+    "bins": 14003,
+    "frozen_r2": -0.00038045644760131836,
+    "rates": [
+      0.001,
+      0.005,
+      0.01,
+      0.02
+    ],
+    "nlms_r2": [
+      -0.04025000333786011,
+      -0.23495954275131226,
+      -0.5131201148033142,
+      -1.1229240894317627
+    ],
+    "checkpoint_sha256": "f214c95f5cfb954f4a2c7fdda75e650ecf8e5b238f931e1dcd469ea65fcfdec7",
+    "parameters": 4594888
+  },
+  {
+    "model": "spike",
+    "session": "indy_20161014_04",
+    "group": "AYAR",
+    "split": "val",
+    "day": 114,
+    "eval_start": 105317,
+    "eval_end_exclusive": 117539,
+    "bins": 12222,
+    "frozen_r2": 0.5423364639282227,
+    "rates": [
+      0.001,
+      0.005,
+      0.01,
+      0.02
+    ],
+    "nlms_r2": [
+      0.5834944248199463,
+      0.6476385593414307,
+      0.6622337102890015,
+      0.6531544923782349
+    ],
+    "checkpoint_sha256": "aa32a4d97742bee64129c88551b133947688165f2aebe56c08bdc1d256f4eeaa",
+    "parameters": 304510
+  },
+  {
+    "model": "apst",
+    "session": "indy_20161014_04",
+    "group": "AYAR",
+    "split": "val",
+    "day": 114,
+    "eval_start": 105317,
+    "eval_end_exclusive": 117539,
+    "bins": 12222,
+    "frozen_r2": 0.506147027015686,
+    "rates": [
+      0.001,
+      0.005,
+      0.01,
+      0.02
+    ],
+    "nlms_r2": [
+      0.5547780394554138,
+      0.5760918855667114,
+      0.564642608165741,
+      0.5326089262962341
+    ],
+    "checkpoint_sha256": "5060b7796b7b93779f250f4bb33d931b6d70f1e05e04f7cbe37878bdc2b45b28",
+    "parameters": 3550492
+  },
+  {
+    "model": "spint",
+    "session": "indy_20161014_04",
+    "group": "AYAR",
+    "split": "val",
+    "day": 114,
+    "eval_start": 105317,
+    "eval_end_exclusive": 117539,
+    "bins": 12222,
+    "frozen_r2": -0.00012937188148498535,
+    "rates": [
+      0.001,
+      0.005,
+      0.01,
+      0.02
+    ],
+    "nlms_r2": [
+      -0.04395848512649536,
+      -0.2591499090194702,
+      -0.5555674433708191,
+      -1.1237634420394897
+    ],
+    "checkpoint_sha256": "f214c95f5cfb954f4a2c7fdda75e650ecf8e5b238f931e1dcd469ea65fcfdec7",
+    "parameters": 4594888
+  },
+  {
+    "model": "spike",
+    "session": "indy_20161206_02",
+    "group": "AYAR",
+    "split": "val",
+    "day": 167,
+    "eval_start": 157740,
+    "eval_end_exclusive": 171542,
+    "bins": 13802,
+    "frozen_r2": 0.22334980964660645,
+    "rates": [
+      0.001,
+      0.005,
+      0.01,
+      0.02
+    ],
+    "nlms_r2": [
+      0.24482157826423645,
+      0.2874343991279602,
+      0.3055729866027832,
+      0.30801478028297424
+    ],
+    "checkpoint_sha256": "aa32a4d97742bee64129c88551b133947688165f2aebe56c08bdc1d256f4eeaa",
+    "parameters": 304510
+  },
+  {
+    "model": "apst",
+    "session": "indy_20161206_02",
+    "group": "AYAR",
+    "split": "val",
+    "day": 167,
+    "eval_start": 157740,
+    "eval_end_exclusive": 171542,
+    "bins": 13802,
+    "frozen_r2": 0.19047927856445312,
+    "rates": [
+      0.001,
+      0.005,
+      0.01,
+      0.02
+    ],
+    "nlms_r2": [
+      0.22211995720863342,
+      0.24720028042793274,
+      0.23941382765769958,
+      0.2064753770828247
+    ],
+    "checkpoint_sha256": "5060b7796b7b93779f250f4bb33d931b6d70f1e05e04f7cbe37878bdc2b45b28",
+    "parameters": 3550492
+  },
+  {
+    "model": "spint",
+    "session": "indy_20161206_02",
+    "group": "AYAR",
+    "split": "val",
+    "day": 167,
+    "eval_start": 157740,
+    "eval_end_exclusive": 171542,
+    "bins": 13802,
+    "frozen_r2": -0.0006031990051269531,
+    "rates": [
+      0.001,
+      0.005,
+      0.01,
+      0.02
+    ],
+    "nlms_r2": [
+      -0.04028463363647461,
+      -0.24371856451034546,
+      -0.530429482460022,
+      -1.112059473991394
+    ],
+    "checkpoint_sha256": "f214c95f5cfb954f4a2c7fdda75e650ecf8e5b238f931e1dcd469ea65fcfdec7",
+    "parameters": 4594888
+  },
+  {
+    "model": "spike",
+    "session": "indy_20170127_03",
+    "group": "AYAR",
+    "split": "val",
+    "day": 219,
+    "eval_start": 148797,
+    "eval_end_exclusive": 165178,
+    "bins": 16381,
+    "frozen_r2": 0.3066743016242981,
+    "rates": [
+      0.001,
+      0.005,
+      0.01,
+      0.02
+    ],
+    "nlms_r2": [
+      0.3463355302810669,
+      0.42219218611717224,
+      0.4538625180721283,
+      0.46181702613830566
+    ],
+    "checkpoint_sha256": "aa32a4d97742bee64129c88551b133947688165f2aebe56c08bdc1d256f4eeaa",
+    "parameters": 304510
+  },
+  {
+    "model": "apst",
+    "session": "indy_20170127_03",
+    "group": "AYAR",
+    "split": "val",
+    "day": 219,
+    "eval_start": 148797,
+    "eval_end_exclusive": 165178,
+    "bins": 16381,
+    "frozen_r2": 0.2602092921733856,
+    "rates": [
+      0.001,
+      0.005,
+      0.01,
+      0.02
+    ],
+    "nlms_r2": [
+      0.31940728425979614,
+      0.3686106204986572,
+      0.37726789712905884,
+      0.36533021926879883
+    ],
+    "checkpoint_sha256": "5060b7796b7b93779f250f4bb33d931b6d70f1e05e04f7cbe37878bdc2b45b28",
+    "parameters": 3550492
+  },
+  {
+    "model": "spint",
+    "session": "indy_20170127_03",
+    "group": "AYAR",
+    "split": "val",
+    "day": 219,
+    "eval_start": 148797,
+    "eval_end_exclusive": 165178,
+    "bins": 16381,
+    "frozen_r2": 0.00017493963241577148,
+    "rates": [
+      0.001,
+      0.005,
+      0.01,
+      0.02
+    ],
+    "nlms_r2": [
+      -0.022230446338653564,
+      -0.1383810043334961,
+      -0.30704981088638306,
+      -0.6490541696548462
+    ],
+    "checkpoint_sha256": "f214c95f5cfb954f4a2c7fdda75e650ecf8e5b238f931e1dcd469ea65fcfdec7",
+    "parameters": 4594888
+  },
+  {
+    "model": "spike",
+    "session": "indy_20170131_02",
+    "group": "TEST",
+    "split": "test",
+    "day": 223,
+    "eval_start": 182376,
+    "eval_end_exclusive": 203995,
+    "bins": 21619,
+    "frozen_r2": 0.4354453384876251,
+    "rates": [
+      0.01
+    ],
+    "nlms_r2": [
+      0.6166125535964966
+    ],
+    "checkpoint_sha256": "aa32a4d97742bee64129c88551b133947688165f2aebe56c08bdc1d256f4eeaa",
+    "parameters": 304510
+  },
+  {
+    "model": "apst",
+    "session": "indy_20170131_02",
+    "group": "TEST",
+    "split": "test",
+    "day": 223,
+    "eval_start": 182376,
+    "eval_end_exclusive": 203995,
+    "bins": 21619,
+    "frozen_r2": 0.432879775762558,
+    "rates": [
+      0.005
+    ],
+    "nlms_r2": [
+      0.5480799674987793
+    ],
+    "checkpoint_sha256": "5060b7796b7b93779f250f4bb33d931b6d70f1e05e04f7cbe37878bdc2b45b28",
+    "parameters": 3550492
+  },
+  {
+    "model": "spint",
+    "session": "indy_20170131_02",
+    "group": "TEST",
+    "split": "test",
+    "day": 223,
+    "eval_start": 182376,
+    "eval_end_exclusive": 203995,
+    "bins": 21619,
+    "frozen_r2": 0.00013557076454162598,
+    "rates": [
+      0.001
+    ],
+    "nlms_r2": [
+      -0.049173593521118164
+    ],
+    "checkpoint_sha256": "f214c95f5cfb954f4a2c7fdda75e650ecf8e5b238f931e1dcd469ea65fcfdec7",
+    "parameters": 4594888
+  },
+  {
+    "model": "spike",
+    "session": "indy_20160627_01",
+    "group": "EK",
+    "split": "test",
+    "day": 5,
+    "eval_start": 738053,
+    "eval_end_exclusive": 840737,
+    "bins": 102684,
+    "frozen_r2": 0.6940344572067261,
+    "rates": [
+      0.01
+    ],
+    "nlms_r2": [
+      0.7284132242202759
+    ],
+    "checkpoint_sha256": "aa32a4d97742bee64129c88551b133947688165f2aebe56c08bdc1d256f4eeaa",
+    "parameters": 304510
+  },
+  {
+    "model": "apst",
+    "session": "indy_20160627_01",
+    "group": "EK",
+    "split": "test",
+    "day": 5,
+    "eval_start": 738053,
+    "eval_end_exclusive": 840737,
+    "bins": 102684,
+    "frozen_r2": 0.6186827421188354,
+    "rates": [
+      0.005
+    ],
+    "nlms_r2": [
+      0.6840183734893799
+    ],
+    "checkpoint_sha256": "5060b7796b7b93779f250f4bb33d931b6d70f1e05e04f7cbe37878bdc2b45b28",
+    "parameters": 3550492
+  },
+  {
+    "model": "spint",
+    "session": "indy_20160627_01",
+    "group": "EK",
+    "split": "test",
+    "day": 5,
+    "eval_start": 738053,
+    "eval_end_exclusive": 840737,
+    "bins": 102684,
+    "frozen_r2": -0.00011605024337768555,
+    "rates": [
+      0.001
+    ],
+    "nlms_r2": [
+      -0.0460660457611084
+    ],
+    "checkpoint_sha256": "f214c95f5cfb954f4a2c7fdda75e650ecf8e5b238f931e1dcd469ea65fcfdec7",
+    "parameters": 4594888
+  },
+  {
+    "model": "spike",
+    "session": "indy_20160916_01",
+    "group": "EK",
+    "split": "test",
+    "day": 86,
+    "eval_start": 102193,
+    "eval_end_exclusive": 112957,
+    "bins": 10764,
+    "frozen_r2": 0.6329201459884644,
+    "rates": [
+      0.01
+    ],
+    "nlms_r2": [
+      0.7285538911819458
+    ],
+    "checkpoint_sha256": "aa32a4d97742bee64129c88551b133947688165f2aebe56c08bdc1d256f4eeaa",
+    "parameters": 304510
+  },
+  {
+    "model": "apst",
+    "session": "indy_20160916_01",
+    "group": "EK",
+    "split": "test",
+    "day": 86,
+    "eval_start": 102193,
+    "eval_end_exclusive": 112957,
+    "bins": 10764,
+    "frozen_r2": 0.49073779582977295,
+    "rates": [
+      0.005
+    ],
+    "nlms_r2": [
+      0.5744826197624207
+    ],
+    "checkpoint_sha256": "5060b7796b7b93779f250f4bb33d931b6d70f1e05e04f7cbe37878bdc2b45b28",
+    "parameters": 3550492
+  },
+  {
+    "model": "spint",
+    "session": "indy_20160916_01",
+    "group": "EK",
+    "split": "test",
+    "day": 86,
+    "eval_start": 102193,
+    "eval_end_exclusive": 112957,
+    "bins": 10764,
+    "frozen_r2": 1.862645149230957e-05,
+    "rates": [
+      0.001
+    ],
+    "nlms_r2": [
+      -0.03858107328414917
+    ],
+    "checkpoint_sha256": "f214c95f5cfb954f4a2c7fdda75e650ecf8e5b238f931e1dcd469ea65fcfdec7",
+    "parameters": 4594888
+  },
+  {
+    "model": "spike",
+    "session": "indy_20161006_02",
+    "group": "EK",
+    "split": "test",
+    "day": 106,
+    "eval_start": 113639,
+    "eval_end_exclusive": 125501,
+    "bins": 11862,
+    "frozen_r2": 0.4038684368133545,
+    "rates": [
+      0.01
+    ],
+    "nlms_r2": [
+      0.5649956464767456
+    ],
+    "checkpoint_sha256": "aa32a4d97742bee64129c88551b133947688165f2aebe56c08bdc1d256f4eeaa",
+    "parameters": 304510
+  },
+  {
+    "model": "apst",
+    "session": "indy_20161006_02",
+    "group": "EK",
+    "split": "test",
+    "day": 106,
+    "eval_start": 113639,
+    "eval_end_exclusive": 125501,
+    "bins": 11862,
+    "frozen_r2": 0.3057492971420288,
+    "rates": [
+      0.005
+    ],
+    "nlms_r2": [
+      0.4112831652164459
+    ],
+    "checkpoint_sha256": "5060b7796b7b93779f250f4bb33d931b6d70f1e05e04f7cbe37878bdc2b45b28",
+    "parameters": 3550492
+  },
+  {
+    "model": "spint",
+    "session": "indy_20161006_02",
+    "group": "EK",
+    "split": "test",
+    "day": 106,
+    "eval_start": 113639,
+    "eval_end_exclusive": 125501,
+    "bins": 11862,
+    "frozen_r2": -0.00030219554901123047,
+    "rates": [
+      0.001
+    ],
+    "nlms_r2": [
+      -0.02873009443283081
+    ],
+    "checkpoint_sha256": "f214c95f5cfb954f4a2c7fdda75e650ecf8e5b238f931e1dcd469ea65fcfdec7",
+    "parameters": 4594888
+  },
+  {
+    "model": "spike",
+    "session": "indy_20161027_03",
+    "group": "EK",
+    "split": "test",
+    "day": 127,
+    "eval_start": 131343,
+    "eval_end_exclusive": 144740,
+    "bins": 13397,
+    "frozen_r2": 0.3606892228126526,
+    "rates": [
+      0.01
+    ],
+    "nlms_r2": [
+      0.4761299788951874
+    ],
+    "checkpoint_sha256": "aa32a4d97742bee64129c88551b133947688165f2aebe56c08bdc1d256f4eeaa",
+    "parameters": 304510
+  },
+  {
+    "model": "apst",
+    "session": "indy_20161027_03",
+    "group": "EK",
+    "split": "test",
+    "day": 127,
+    "eval_start": 131343,
+    "eval_end_exclusive": 144740,
+    "bins": 13397,
+    "frozen_r2": 0.3512210249900818,
+    "rates": [
+      0.005
+    ],
+    "nlms_r2": [
+      0.42439356446266174
+    ],
+    "checkpoint_sha256": "5060b7796b7b93779f250f4bb33d931b6d70f1e05e04f7cbe37878bdc2b45b28",
+    "parameters": 3550492
+  },
+  {
+    "model": "spint",
+    "session": "indy_20161027_03",
+    "group": "EK",
+    "split": "test",
+    "day": 127,
+    "eval_start": 131343,
+    "eval_end_exclusive": 144740,
+    "bins": 13397,
+    "frozen_r2": -0.0009410381317138672,
+    "rates": [
+      0.001
+    ],
+    "nlms_r2": [
+      -0.046458423137664795
+    ],
+    "checkpoint_sha256": "f214c95f5cfb954f4a2c7fdda75e650ecf8e5b238f931e1dcd469ea65fcfdec7",
+    "parameters": 4594888
+  },
+  {
+    "model": "spike",
+    "session": "indy_20161207_02",
+    "group": "EK",
+    "split": "test",
+    "day": 168,
+    "eval_start": 100853,
+    "eval_end_exclusive": 111269,
+    "bins": 10416,
+    "frozen_r2": 0.3732089102268219,
+    "rates": [
+      0.01
+    ],
+    "nlms_r2": [
+      0.5137133002281189
+    ],
+    "checkpoint_sha256": "aa32a4d97742bee64129c88551b133947688165f2aebe56c08bdc1d256f4eeaa",
+    "parameters": 304510
+  },
+  {
+    "model": "apst",
+    "session": "indy_20161207_02",
+    "group": "EK",
+    "split": "test",
+    "day": 168,
+    "eval_start": 100853,
+    "eval_end_exclusive": 111269,
+    "bins": 10416,
+    "frozen_r2": 0.36980727314949036,
+    "rates": [
+      0.005
+    ],
+    "nlms_r2": [
+      0.4549142122268677
+    ],
+    "checkpoint_sha256": "5060b7796b7b93779f250f4bb33d931b6d70f1e05e04f7cbe37878bdc2b45b28",
+    "parameters": 3550492
+  },
+  {
+    "model": "spint",
+    "session": "indy_20161207_02",
+    "group": "EK",
+    "split": "test",
+    "day": 168,
+    "eval_start": 100853,
+    "eval_end_exclusive": 111269,
+    "bins": 10416,
+    "frozen_r2": -0.000348508358001709,
+    "rates": [
+      0.001
+    ],
+    "nlms_r2": [
+      -0.039545416831970215
+    ],
+    "checkpoint_sha256": "f214c95f5cfb954f4a2c7fdda75e650ecf8e5b238f931e1dcd469ea65fcfdec7",
+    "parameters": 4594888
+  }
+]

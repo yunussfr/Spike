@@ -1,0 +1,85 @@
+{
+  "wall_seconds": 711.9893666999997,
+  "summary": [
+    {
+      "condition": "v9_500n_g0",
+      "day0": 0.7486921548843384,
+      "ayar_mean": 0.5836098194122314,
+      "clean_te_mean": 0.6129440615574518,
+      "scrambled_te_mean": -0.07438492774963379,
+      "all_te_mean": 0.44111181423068047
+    },
+    {
+      "condition": "v9_500n_nlms",
+      "day0": 0.7490779161453247,
+      "ayar_mean": 0.631891926129659,
+      "clean_te_mean": 0.6557846466700236,
+      "scrambled_te_mean": 0.04881836473941803,
+      "all_te_mean": 0.5040430761873722
+    },
+    {
+      "condition": "v10_setplif_g0",
+      "day0": 0.5885140299797058,
+      "ayar_mean": 0.5047899534304937,
+      "clean_te_mean": 0.5438060661156973,
+      "scrambled_te_mean": 0.2854897677898407,
+      "all_te_mean": 0.4792269915342331
+    },
+    {
+      "condition": "v10_setplif_nlms",
+      "day0": 0.606691300868988,
+      "ayar_mean": 0.5536875575780869,
+      "clean_te_mean": 0.583299458026886,
+      "scrambled_te_mean": 0.2964441180229187,
+      "all_te_mean": 0.5115856230258942
+    },
+    {
+      "condition": "optionA_causal_g0",
+      "day0": 0.7486921548843384,
+      "ayar_mean": 0.5836098194122314,
+      "clean_te_mean": 0.6129440615574518,
+      "scrambled_te_mean": 0.27793145179748535,
+      "all_te_mean": 0.5291909091174603
+    },
+    {
+      "condition": "optionA_causal_nlms",
+      "day0": 0.7490779161453247,
+      "ayar_mean": 0.631891926129659,
+      "clean_te_mean": 0.6557846466700236,
+      "scrambled_te_mean": 0.3059189021587372,
+      "all_te_mean": 0.568318210542202
+    },
+    {
+      "condition": "apst_day0_g0",
+      "day0": 0.7400932908058167,
+      "ayar_mean": 0.384675532579422,
+      "clean_te_mean": 0.4276731808980306,
+      "scrambled_te_mean": -0.03873652219772339,
+      "all_te_mean": 0.3110707551240921
+    },
+    {
+      "condition": "apst_day0_nlms",
+      "day0": 0.7317339181900024,
+      "ayar_mean": 0.45388858517011005,
+      "clean_te_mean": 0.5159518718719482,
+      "scrambled_te_mean": -0.02030038833618164,
+      "all_te_mean": 0.38188880681991577
+    },
+    {
+      "condition": "apst_online_g0",
+      "day0": 0.5752086639404297,
+      "ayar_mean": 0.3039911985397339,
+      "clean_te_mean": 0.37848470111687976,
+      "scrambled_te_mean": 0.17313627898693085,
+      "all_te_mean": 0.32714759558439255
+    },
+    {
+      "condition": "apst_online_nlms",
+      "day0": 0.5658479332923889,
+      "ayar_mean": 0.36332690219084424,
+      "clean_te_mean": 0.4294163833061854,
+      "scrambled_te_mean": 0.1714422106742859,
+      "all_te_mean": 0.3649228401482105
+    }
+  ]
+}

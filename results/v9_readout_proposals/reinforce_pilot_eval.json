@@ -1,0 +1,21 @@
+{
+  "epoch": 10,
+  "eval_bins": null,
+  "tune_sessions": [
+    "indy_20160624_03",
+    "indy_20160927_04"
+  ],
+  "reinforce": {
+    "sigma": 0.1,
+    "rate": 0.0001,
+    "baseline_rate": 0.01
+  },
+  "g0": {
+    "block_ms": 100.0,
+    "tau_max_s": 25.0,
+    "p0_floor": 0.05,
+    "q_window_s": 60.0,
+    "q_jump": 0.05,
+    "ls_floor": 0.001
+  }
+}
