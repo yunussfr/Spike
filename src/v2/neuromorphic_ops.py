@@ -66,11 +66,34 @@ def estimate_step_ops(
     f = float(firing_rate)
 
     if bb.mode == "plif":
-        # Girdi projeksiyonu: sürekli x_norm [C] -> [N] yoğun MAC
-        bb_in_mac = float(C * N)
-        # Tekrarlayan katman: ikili s(t-1) -> yalnız ateşleyen nöronlar için toplama (AC)
-        bb_rec_ac = float(f * N * N)
-        bb_rec_mac = 0.0
+        topo = getattr(bb, "topology", "dense")
+        if topo == "dense":
+            # Girdi projeksiyonu: sürekli x_norm [C] -> [N] yoğun MAC
+            bb_in_mac = float(C * N)
+            # Tekrarlayan katman: ikili s(t-1) -> yalnız ateşleyen nöronlar için toplama (AC)
+            bb_rec_ac = float(f * N * N)
+            bb_rec_mac = 0.0
+        elif topo == "single_lowrank":
+            # Girdi projeksiyonu: C -> N; düşük-rütbeli rekürans: Vᵀ·s seyrek AC + U·z yoğun MAC
+            r = int(getattr(bb, "rec_rank", 32))
+            bb_in_mac = float(C * N)
+            bb_rec_ac = float(f * N * r)
+            bb_rec_mac = float(N * r)
+        elif topo == "hier_2layer":
+            # Katman 1 (N1 hızlı): C -> N1 yoğun MAC; Katman 1->2 (W_12): s1 ikili → seyrek AC
+            # Katman 2 (N2 yavaş): düşük-rütbeli (V2ᵀ·s2 AC + U2·z MAC) veya yoğun AC
+            n1, n2 = int(bb.n_fast), int(bb.n_slow)
+            r = int(getattr(bb, "rec_rank", 0))
+            bb_in_mac = float(C * n1)
+            w12_ac = float(f * n1 * n2)
+            if r > 0:
+                bb_rec_ac = w12_ac + float(f * n2 * r)
+                bb_rec_mac = float(n2 * r)
+            else:
+                bb_rec_ac = w12_ac + float(f * n2 * n2)
+                bb_rec_mac = 0.0
+        else:
+            raise ValueError(f"Bilinmeyen PLIF topolojisi: {topo}")
         # Durum güncellemesi: i_syn sönümleme + v sönümleme + (1-β)*i_syn (3N MAC), yumuşak sıfırlama (f*N AC)
         bb_st_ac = float(f * N)
         bb_st_mac = float(3 * N)

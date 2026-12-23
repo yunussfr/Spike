@@ -8,7 +8,7 @@
 
 | Koşul | Parametre | Enerji (`250 Hz`) | DAY0 Val | 3-AYAR | Normal TEST+EK (`n=4`) | %100 Sentetik Kopuk TE (`n=4`) |
 |---|---:|---:|---:|---:|---:|---:|
-| **Resmî APST** *(önceki pilot)* | 3,55M | Yoğun TF | — | — | **`-1,016`** *(çöktü)* | — |
+| *APST-esinli küçük pilot (64 birim, 8 ep)* *(resmî 3.55M APST Loco'da koşulmadı)* | *~64B pilot* | — | — | — | *`-1,016`* | — |
 | `G0 + Wiener + RLS` *(önceki pilot)* | ~4k | — | — | — | `0,285` | — |
 | **Spike V9-500N** (`G0`) | 352.510 | 122 µW | `0,2083` | `0,3718` | `0,2488` | `-0,1938` |
 | **Spike V9-500N** (`+NLMS`) | 352.510 | 122 µW | **`0,3185`** | `0,4226` | `0,3421` | `-0,0366` |
@@ -42,6 +42,6 @@
 
 ## 3. Temel Çıkarımlar
 
-1. **Çökme yok, sıfır ayar değişikliğiyle çalıştı:** Resmî APST'nin `-1,016`'ya çöktüğü Loco `C=192` verisinde V10.2 Set-PLIF tek başına **`0,3840`** ile V9-500N'i (`0,3421`) bile **+0,042** geçti; Seçenek A ise **`0,3275`** ile klasik `Wiener+RLS` (`0,285`) üstünde kaldı.
+1. **Çökme yok, sıfır ayar değişikliğiyle çalıştı:** Daha önce 64 birimli APST-esinli küçük pilotun `-1,016`'ya çöktüğü Loco `C=192` verisinde *(not: 3.55M Resmî APST Loco'da koşulmamıştır)* V10.2 Set-PLIF tek başına **`0,3840`** ile V9-500N'i (`0,3421`) bile **+0,042** geçti; Seçenek A ise normal günlerde **`0,3275`** ile V9-500N'in hafif altında (`DAY0` %64 ve `EK 0302_02` %44 yanlış kapı tetiklemesi nedeniyle), ancak klasik `Wiener+RLS` (`0,285`) üstünde kaldı.
 2. **%100 kanal karıştırmada 4/4 yakalama:** 192 kanalın tamamı rastgele karıştırıldığında V9 `-0,0366`'ya sıfırlanırken, Seçenek A nedensel kapısı 4 oturumun 4'ünde de devreye girip (`%89–%98`) skoru **`+0,2978`**'e kurtardı (`loco_20170228_02`'de `-0,069 -> +0,516`).
 3. **2 kat kanalda %30 enerji tasarrufu:** `C=96 -> 192` büyürken V9'un parametre (304k -> 352k) ve enerjisi (67 -> 122 µW) neredeyse ikiye katlanırken, V10.2 adaptörü 192 kanalı 96 düzenli rafa süzdüğü için **312.205 parametrede** ve **85,1 µW** güçte kaldı (**%30 daha az enerji**).

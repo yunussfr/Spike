@@ -1,6 +1,9 @@
-# Paket 1 — Indy 7,5 Ay Günler-Arası 2026 SOTA Kıyaslama Raporu (`seed=100`)
+# Paket 1 — Indy 7,5 Ay Günler-Arası 2026 SOTA Kıyaslama Raporu (`seed=100`, `n=1` — İlk Sürüm)
 
-**Protokol:** 4 ms akış adımı, Zenodo 583331 **Indy** (`C=96`, 7 ÖN + Day-0 train, 6 AYAR val ile NLMS oran kilidi, 6 temiz + 2 kimliği kopuk = 8 TEST+EK oturumu), ortak `G0` giriş uyumu, 500 ms gecikmeli Day-0 `320-PCA` %95 Huber-NLMS, sıfır gelecek sızıntısı.
+> [!WARNING]
+> **Güncel Adil Rapor:** Bu dosya ilk Paket 1 koşusunun arşividir (`APST 10+5 ep`, `ABACUS` yalnız `N=64`, `UT` non-causal eğitim, `tau_gru` çift-yolsuz). Tüm bu yanlılıkların giderildiği, her modelin yakınsayana kadar eğitildiği ve yeni **Olay-Tabanlı `G0` + Serbest Log-$\tau$** önerisinin eklendiği güncel adil kıyaslama için bkz. [Adil Indy 2026 SOTA Raporu](../v10_fair_indy/fair_indy_report.md).
+
+**Protokol:** 4 ms akış adımı, Zenodo 583331 **Indy** (`C=96`, 7 ÖN + Day-0 train, 6 AYAR val ile NLMS oran kilidi, 6 temiz + 2 kimliği kopuk = 8 TEST+EK oturumu), ortak `G0` giriş uyumu, 500 ms gecikmeli Day-0 `320-PCA` %95 Huber-NLMS, sıfır gelecek sızıntısı (`seed=100`, tek tohum).
 
 ---
 

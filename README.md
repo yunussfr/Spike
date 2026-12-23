@@ -90,35 +90,41 @@ Bu mimariyi karmaşık denklemler olmadan tek bir zihinsel modelle özetlemek m�
 
 ## Karşılaştırma Tabloları
 
-Tüm deneyler Zenodo 583331 (**Indy** `C=96`, **Loco** `C=192`) üzerinde 4 ms nedensel akış, ortak `G0` giriş uyumu ve 500 ms gecikmeli Day-0 `320-PCA` %95 Huber-NLMS protokolüyle (`seed=100`, sıfır gelecek sızıntısı) yürütülmüştür.
+Tüm deneyler Zenodo 583331 (**Indy** `C=96`; Loco yalnızca sigorta testi) üzerinde 4 ms nedensel akış, ortak `G0` giriş uyumu ve 500 ms gecikmeli Day-0 `320-PCA` %95 Huber-NLMS protokolüyle (`seed=100`, `n=1` tek tohum, sıfır gelecek sızıntısı) yürütülmüştür.
 
-### 1. Indy (`C=96`, 7,5 Ay Günler-Arası) — 2026 SOTA Rakipleri ve Spike Ailesi
+### 1. Indy (`C=96`, 7,5 Ay Günler-Arası) — Adil Tam-Yakınsamalı 2026 SOTA Kıyaslaması (`seed=100`)
 
-| Model (Aile & Yıl) | Aktif Param | İleri Enerji (45 nm) | DAY0 Val | 6-AYAR | Temiz `n=6` (`G0` / `+NLMS`) | Kopuk `n=2` (`G0` / `+NLMS`) | **Tüm `n=8` (Filtresiz)** |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `G0 + Wiener + RLS` *(en güçlü klasik)* | ~2k | — | — | `0,429` | — | — | `0,413` |
-| **Resmî APST** *(Eyl 2026, donuk Day-0, `10+5` ep)* | 3.550.492 | Yoğun TF | `0,7317` | `0,4539` | `0,4277` / `0,5160` | `-0,0387` / `-0,0203` | `0,3819` |
-| **Resmî APST** *(Eyl 2026, çevrimiçi 10 sn profil)* | 3.550.492 | Yoğun TF | `0,5658` | `0,3633` | `0,3785` / `0,4294` | `+0,1731` / `+0,1714` | `0,3649` |
-| **ABACUS / `tinyRSNN`** *(Ara 2026, Zenke Lab SNN)* | **10.502** | **28,4 nJ** (`7,1 µW`) | `0,7079` | `0,5281` | `0,4950` / `0,5493` | `-0,1115` / `-0,0126` | `0,4088` |
-| **Unified Tokenizer (UT)** *(Ara 2026, NeuralVAE+GRU)* | 548.946 | Yoğun Conv2D+GRU | `0,6667` | `0,5586` | `0,5483` / `0,5840` | `-0,0588` / `-0,0875` | `0,4161` |
-| `V9 1000N PLIF + G0 + Kalman` *(eski taban)* | 1.110.000 | ~1.000+ nJ | — | — | — | — | `0,4810` |
-| **Spike V9-500N** *(`55+40` ep)* | 304.510 | 268,6 nJ (`67,2 µW`) | `0,7491` | `0,6319` | `0,6129` / `0,6558` | `-0,0744` / `+0,0488` | `0,5040` |
-| `tau_gru N=272` ANN *(eşdeğer param., 5,25× enerji)* | 304.378 | 1.411,4 nJ (`352,8 µW`) | **`0,7625`** | **`0,6395`** | `0,6685` / **`0,6896`** | `~0,00` | `0,5164` |
-| **Spike V10.2 Set-PLIF** *(7B/96-slot tek başına)* | 312.205 | 294,4 nJ (`73,6 µW`) | `0,6067` | `0,5537` | `0,5438` / `0,5833` | `+0,2855` / `+0,2964` | `0,5116` *(raw: `0,5186`)* |
-| **Spike V10 Seçenek A (Nedensel Kapı, `G0`)** | 304–312k | **67–74 µW** | `0,7487` | `0,5836` | `0,6129` | `+0,2779` | `0,5292` |
-| **Spike V10 Seçenek A (Nedensel Kapı, `+NLMS`)** | 304–312k | **67–74 µW** | **`0,7491`** | **`0,6319`** | **`0,6558`** | **`+0,3059`** | **`0,5683` (#1)** |
+*(Tüm modeller kendi uygun öğrenme oranı ve `patience=20` erken durdurma ile yakınsayana kadar eğitilmiştir. İleri güç sütunu 45 nm CMOS `250 Hz` ileri yolunu gösterir; `+NLMS` aktifken 320-PCA projeksiyonu 500N modellerde ek `+186,6 µW`, 272N `tau_gru`'da `+102,7 µW` işlem gücü ekler.)*
 
-*(Aynı gün NeuroBench referansı: SNN `0,593`, ANN `0,593`. Eşit kısa eğitim `10+5` ep temiz `n=6` `+NLMS`: Resmî SPINT `-0,0414`, Resmî APST `0,5162`, Spike `0,6047`.)*
+| Model (Aile) | Eğitim (`pre+ro`) | Aktif / Depolama Param | İleri Güç *(45 nm, `250 Hz`)* | DAY0 Val | 6-AYAR (`+NLMS`) | Temiz `n=6` (`G0` / `+NLMS`) | Kopuk `n=2` (`G0` / `+NLMS`) | **Tüm `n=8` (`+NLMS`)** |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `ABACUS / tinyRSNN (N=64)` *(11k SNN)* | `55+40` ep | `10.502` | `7,1 µW` *(işlem)* | `0,6331` | `0,5281` | `0,4950` / `0,5493` | `-0,1115` / `-0,0126` | `0,4088` |
+| **`Spike-64N-FreeTau`** *(11k SNN, Olay-G0)* | `100+75` ep | `11.082` | **`2,0 µW`** *(SRAM dahil `4,8 µW`)* | `0,6693` | **`0,5773`** | `0,4780` / **`0,5574`** | `-0,0585` / `-0,0351` | **`0,4092`** |
+| `G0 + Wiener + RLS` *(klasik doğrusal)* | Kapalı form | `~2k` | — | `0,509` | `0,429` | — | — | `0,413` |
+| **Resmî SPINT** *(adil: `LR=1e-4`+ısınma)* | `55+30` ep | `4.594.888` | Yoğun TF | `0,6631` | `0,4785` | `0,4892` / `0,5226` | `-0,1471` / `-0,0813` | `0,3717` |
+| **Resmî APST** *(adil tam, donuk Day-0)* | `55+35` ep | `3.550.492` | Yoğun TF | `0,7237` | `0,5228` | `0,5219` / `0,5538` | `-0,1140` / `-0,0396` | `0,4054` |
+| **Resmî APST** *(adil tam, düzeltilmiş online)* | `55+35` ep | `3.550.492` | Yoğun TF | `0,4623` | `0,3949` | `0,4242` / `0,4511` | `+0,1830` / `+0,1981` | `0,3878` |
+| `ABACUS / tinyRSNN (N=500)` *(300k eşlenik)* | `55+25` ep | `300.006` | Yoğun girişli SNN | `0,6945` | `0,5673` | `0,5458` / `0,5858` | `-0,1820` / `+0,0158` | `0,4433` |
+| **Adil Nedensel UT** *(%100 causal + 8-val)* | `55+25` ep | `548.946` *(tr `2,94M`)* | Yoğun Conv2D+GRU | `0,7355` | `0,5911` | `0,5960` / `0,6303` | `-0,1233` / `-0,0941` | `0,4492` |
+| **`Spike-500N-FreeTau`** *(Serbest Log-$\tau$ + Olay-G0)* | `100+40` ep | `304.510` | **`16,8 µW`** *(SRAM dahil `45–48 µW`)* | `0,7483` | `0,6237` | **`0,6139`** / `0,6453` | `-0,1468` / `+0,0179` | `0,4885` |
+| **`Spike V9-500N`** *(+ Olay-Tabanlı `G0`)* | `55+40` ep | `304.510` | **`16,5 µW`** *(SRAM dahil `43–45 µW`)* | `0,7478` | `0,6324` | `0,6127` / `0,6556` | `-0,0769` / `+0,0459` | `0,5032` |
+| `tau_gru N=272` ANN *(tek omurga)* | `100+30` ep | `304.378` | `352,8 µW` *(işlem, **21× fazla**)* | **`0,7625`** | **`0,6395`** | **`0,6685`** / **`0,6896`** | `-0,0292` / `-0,0032` | `0,5164` |
+| **Spike V10.2 Set-PLIF** *(7B/96-slot tek)* | `55+40` ep | `312.205` | `73,6 µW` *(işlem, yoğun G0)* | `0,6067` | `0,5537` | `0,5438` / `0,5833` | `+0,2855` / `+0,2964` | `0,5116` |
+| **Spike V10.3 Seçenek A** *(FreeTau Olay-G0 + Set-PLIF)* | `100+40` / `55+40` | `305–312k` / `617k` | **`16,8 µW`** *(SRAM dahil `45–48 µW`)* | `0,7483` | `0,6238` | `0,6139` / `0,6453` | `+0,2690` / `+0,3021` | `0,5595` |
+| **Spike V10 Seçenek A** *(V9-500N Olay-G0 + Set-PLIF)* | `55+40` / `55+40` | `305–312k` / `617k` | **`16,5 µW`** *(SRAM dahil `43–45 µW`)* | `0,7491` | `0,6319` | `0,6129` / `0,6558` | `+0,2779` / **`+0,3059`** | **`0,5683`** *(SNN #1)* |
+| **`tau_gru` Seçenek A** *(ANN + Set-tau_gru, aynı kapı)* | `100+30` / `55+40` | `304–312k` / `616k` | `352,8 µW` *(işlem, **21× fazla**)* | **`0,7625`** | **`0,6395`** | **`0,6685`** / **`0,6896`** | `+0,2793` / `+0,3003` | **`0,5923`** *(ANN tavanı)* |
 
-### 2. Loco (`C=192`, 16 Gün, Sıfır Ayar Değişikliği) — Sigorta Testi
+*(Aynı gün NeuroBench referansı: SNN `0,593`, ANN `0,593`. Eşit kısa bütçe `10+5` ep temiz `n=6` `+NLMS`: Resmî APST `0,5162`, Spike `0,6047`. Olay-Tabanlı `G0` girişi (`A_{ji}(k)+B_j` / `factored_W`), yoğun `G0`'a göre sıfır `R²` kaybıyla `V9-500N` toplam ileri gücünü `149,0 µW → 43,3–45,4 µW` ve işlem gücünü `67,6 µW → 16,5 µW` düzeyine indirir.)*
 
-| Model / Koşul | Parametre | Enerji (`250 Hz`) | DAY0 Val | 3-AYAR | Normal TEST+EK (`n=4`) | %100 Sentetik Kopuk TE (`n=4`) |
+### 2. Loco (`C=192`, 16 Gün, Sıfır Ayar Değişikliği) — Sigorta Testi (`seed=100`, `n=1`)
+
+| Model / Koşul | Parametre | Enerji (`250 Hz`, yoğun G0) | DAY0 Val | 3-AYAR | Normal TEST+EK (`n=4`) | %100 Sentetik Kopuk TE (`n=4`) |
 |---|---:|---:|---:|---:|---:|---:|
-| **Resmî APST** *(önceki pilot)* | 3.550.492 | Yoğun TF | — | — | `-1,016` | — |
+| *APST-esinli küçük pilot (64 birim, 8 ep — resmî APST Loco'da koşulmadı)* | *~64B pilot* | — | — | — | *`-1,016`* | — |
 | `G0 + Wiener + RLS` | ~4k | — | — | — | `0,285` | — |
 | **Spike V9-500N** (`G0` / `+NLMS`) | 352.510 | 122 µW | `0,2083` / **`0,3185`** | `0,3718` / `0,4226` | `0,2488` / `0,3421` | `-0,1938` / `-0,0366` |
 | **Spike V10.2 Set-PLIF** (`G0` / `+NLMS`) | **312.205** | **85,1 µW** | `-0,8215` / `-0,0021` | `0,4097` / **`0,4486`** | `0,3615` / **`0,3840` (#1)** | `+0,2912` / `+0,2933` |
-| **Spike V10 Seçenek A** (`G0` / `+NLMS`) | 312–352k | 85–122 µW | `-0,5458` / `0,2272` | `0,3788` / `0,4313` | `0,2506` / `0,3275` | `+0,2913` / **`+0,2978` (#1)** |
+| **Spike V10 Seçenek A** (`G0` / `+NLMS`) | 312–352k *(top. 665k)* | 85–122 µW | `-0,5458` / `0,2272` | `0,3788` / `0,4313` | `0,2506` / `0,3275` | `+0,2913` / **`+0,2978` (#1)** |
 
 ### 3. Mimari Önerilerin Gelişimi (Indy `C=96`, `+NLMS`)
 
@@ -156,7 +162,7 @@ uv run python experiments/v2_v10_loco_insurance.py
 
 ## Teknik Belgeler ve Detaylı Raporlar
 
-- **V10 Kıyaslama ve Öneriler:** [Indy 2026 SOTA Kıyaslama Raporu](results/v10_benchmark/paket1_indy_report.md) · [Loco Sigorta Raporu](results/v10_benchmark/loco_insurance_report.md) · [V10 Öneri Gelişim Raporu](results/v10_benchmark/v10_proposals_report.md) · [Özet Grafiği](results/v10_benchmark/indy_paket1_summary.png) · [Oturum Grafiği](results/v10_benchmark/indy_paket1_sessions.png)
+- **Adil Indy Kıyaslaması & Olay-Tabanlı G0:** [Adil Indy 2026 SOTA Raporu](results/v10_fair_indy/fair_indy_report.md) · [Olay-Tabanlı G0 & Topoloji Özeti](results/v10_event_topology_study/combined_summary.json) · [Eski Paket 1 Raporu](results/v10_benchmark/paket1_indy_report.md) · [Loco Sigorta Raporu](results/v10_benchmark/loco_insurance_report.md) · [V10 Öneri Gelişim Raporu](results/v10_benchmark/v10_proposals_report.md)
 - **Günler-Arası Pilotlar:** [Aday Kıyaslaması (TCN/ABACUS/APST/SPINT)](docs/Crossday_Candidates.md) · [Kısa Resmî Kıyas (`10+5` ep)](docs/Indy_Short_Comparison.md) · [Ham Çıktılar](results/crossday_pilots/)
 - **V9 Çalışma Raporları:** [Day-0 Özelleşme & 500N](results/v9_study_20261215/specialization_shrink_report.md) · [320-PCA NLMS vs Kalman & Aug-B](results/v9_study_20261215/kalman_augB_report.md) · [Hızlı Karar (PLIF vs `tau_gru`, Loco)](results/v9_study_20261215/quick_decision_report.md) · [Önceki Çıkış/RL Önerileri](results/v9_readout_proposals/)
 - **Mimari ve Karar Kayıtları:** [ARCHITECTURE.md](ARCHITECTURE.md) · [Karar Kayıtları](docs/Decision.md) · [Fazlar](docs/PhasesV2.md) · [Lisans (MIT)](LICENSE)
